@@ -1,0 +1,8 @@
+# Single requirements file for MELTI Studio (both pages).
+starlette>=0.37.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9   # Excel upload on the Segment Builder page
+pandas>=2.0.0
+openpyxl>=3.1.0           # reads the .xlsx respondent file
+requests>=2.31.0
+python-dotenv>=1.0.0

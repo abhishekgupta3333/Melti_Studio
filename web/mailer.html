@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Template Mailer · MELTI Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23c68b4e%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-family=%27Georgia%27 font-weight=%27bold%27 text-anchor=%27middle%27 fill=%27%232e1a10%27%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MÈLTI <span>Studio</span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/mailer" class="active">Template Mailer</a>
+      <a href="/segment-builder">Segment Builder</a>
+      <a href="/campaign">Campaign</a>
+    </nav>
+    <div class="pill" id="mode-badge"></div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <h1>Template Mailer</h1>
+      <p>Pick a template and a saved segment, describe the email, and the workflow fills the template.</p>
+    </div>
+    <div class="notice warn" id="config-banner" hidden></div>
+
+    <section class="step" id="step-template">
+      <h2><span class="step-num">1</span> Pick a template</h2>
+      <div class="template-grid" id="template-grid">Loading…</div>
+    </section>
+
+    <section class="step" id="step-segment">
+      <h2><span class="step-num">2</span> Pick a segment</h2>
+      <div class="segment-list" id="segment-list">Loading…</div>
+    </section>
+
+    <section class="step" id="step-brief">
+      <h2><span class="step-num">3</span> Brief</h2>
+      <label class="field">
+        <span>Email purpose</span>
+        <textarea id="purpose" rows="2" placeholder="Announce the new pista flavour and drive first-time purchase"></textarea>
+      </label>
+      <label class="field">
+        <span>Additional instructions <em>(optional)</em></span>
+        <textarea id="instructions" rows="2" placeholder="Lead with the limited-time launch price."></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn" id="generate" disabled>Generate email</button>
+        <span id="generate-note" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="step" id="step-result" hidden>
+      <h2><span class="step-num">4</span> Result</h2>
+      <div id="status" class="status"></div>
+      <div id="error" class="error" hidden></div>
+      <div id="result" hidden>
+        <div class="result-meta" id="result-meta"></div>
+        <div class="actions" style="margin:0 0 12px">
+          <button class="btn ghost small" id="dl-html" type="button">Download HTML</button>
+          <button class="btn ghost small" id="open-tab" type="button">Open in new tab</button>
+        </div>
+        <iframe id="result-frame" title="Generated email" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="preview-modal" hidden>
+    <div class="modal-inner">
+      <header>
+        <h3 id="preview-title">Preview</h3>
+        <button class="close" id="preview-close" aria-label="Close">×</button>
+      </header>
+      <iframe id="preview-frame" title="Template preview"></iframe>
+    </div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/mailer.js"></script>
+</body>
+</html>

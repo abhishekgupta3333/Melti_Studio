@@ -1,0 +1,81 @@
+{
+  "id": "classic_story",
+  "name": "Classic story",
+  "description": "Welcome card on top, narrative paragraphs, three micro-moments, product highlight, CTA, sign-off.",
+
+  "ai_placeholders": [
+    "EMAIL_SUBJECT",
+    "PREHEADER_TEXT",
+    "EMAIL_HEADLINE",
+    "STORY_PARAGRAPH_1",
+    "STORY_PARAGRAPH_2",
+    "STORY_EMPHASIS_LINE",
+    "STORY_CLOSING_LINE",
+    "MICRO_MOMENT_1",
+    "MICRO_MOMENT_2",
+    "MICRO_MOMENT_3",
+    "PRODUCT_SECTION_KICKER",
+    "PRODUCT_NAME",
+    "PACK_SIZE",
+    "VERIFIED_PRICE",
+    "PRODUCT_DESCRIPTION",
+    "CTA_TEXT",
+    "SIGN_OFF_LINE"
+  ],
+
+  "person_placeholders": [
+    "FIRST_NAME"
+  ],
+
+  "system_placeholders": [
+    "SCENE_IMAGE_URL",
+    "CTA_URL",
+    "unsubscribe_url"
+  ],
+
+  "placeholder_hints": {
+    "EMAIL_SUBJECT": "Subject line. 40–60 chars. No emoji unless segment tone allows it.",
+    "PREHEADER_TEXT": "Inbox preview text, 60–90 chars. Must complement the subject, not repeat it.",
+    "EMAIL_HEADLINE": "Main heading in the welcome card. 5–8 words. Warm, story-led.",
+    "STORY_PARAGRAPH_1": "First story paragraph after the hi. 2–3 sentences. Set a cozy scene relevant to the segment.",
+    "STORY_PARAGRAPH_2": "Second story paragraph. 2–3 sentences. Tie the scene to MELTI as the quiet ritual.",
+    "STORY_EMPHASIS_LINE": "Single italic line that lands the emotional beat. Up to 14 words.",
+    "STORY_CLOSING_LINE": "Short closing sentence before the scene image. Up to 18 words.",
+    "MICRO_MOMENT_1": "First of three short italic lines, each 3–6 words, a moment of the day.",
+    "MICRO_MOMENT_2": "Second micro-moment line, 3–6 words.",
+    "MICRO_MOMENT_3": "Third micro-moment line, 3–6 words.",
+    "PRODUCT_SECTION_KICKER": "ALL-CAPS kicker above the product name, 2–4 words.",
+    "PRODUCT_NAME": "The exact product name being highlighted, from the brand knowledge base.",
+    "PACK_SIZE": "Pack size verbatim from the brand KB (e.g. '20 g sachet').",
+    "VERIFIED_PRICE": "Price as it appears in the brand KB (e.g. '₹29'). Never invent.",
+    "PRODUCT_DESCRIPTION": "Short product description, 1–2 sentences, verified facts only.",
+    "CTA_TEXT": "Button label, 2–4 words, action-led.",
+    "SIGN_OFF_LINE": "Italic sign-off echoing the brand idea. Up to 16 words."
+  },
+
+  "defaults": {
+    "SCENE_IMAGE_URL": "https://via.placeholder.com/552x300?text=Scene+image",
+    "CTA_URL": "https://melti.in/shop",
+    "unsubscribe_url": "https://melti.in/unsubscribe"
+  },
+
+  "sample_values": {
+    "EMAIL_SUBJECT": "A little room for chocolate",
+    "PREHEADER_TEXT": "A quiet ritual, ready in under a minute.",
+    "EMAIL_HEADLINE": "Welcome to the slow minute",
+    "STORY_PARAGRAPH_1": "There's a corner of the day where the lights go low, the kettle hums, and the week finally lets go.",
+    "STORY_PARAGRAPH_2": "That corner is what MELTI is for — a cozy minute, 34–36% cocoa, ready as fast as you need it.",
+    "STORY_EMPHASIS_LINE": "Time moves slower when it's Melti.",
+    "STORY_CLOSING_LINE": "Here's a scene to steal for yourself.",
+    "MICRO_MOMENT_1": "Kettle on.",
+    "MICRO_MOMENT_2": "Stir slow.",
+    "MICRO_MOMENT_3": "Sip. Smile.",
+    "PRODUCT_SECTION_KICKER": "NEW THIS WEEK",
+    "PRODUCT_NAME": "MELTI Classic Hot Chocolate",
+    "PACK_SIZE": "20 g sachet",
+    "VERIFIED_PRICE": "₹29",
+    "PRODUCT_DESCRIPTION": "Rich 34–36% cocoa in a one-minute sachet. Hot water or milk — you choose.",
+    "CTA_TEXT": "Try for ₹29",
+    "SIGN_OFF_LINE": "See you in the slow minute."
+  }
+}

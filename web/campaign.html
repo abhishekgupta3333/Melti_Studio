@@ -1,0 +1,214 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>Campaigns · MELTI Studio</title>
+
+  <link rel="stylesheet" href="/static/css/styles.css" />
+
+  <style>
+    .campaign-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .campaign-row {
+      border: 1px solid var(--line, #ddd);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .campaign-row-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .campaign-row-top strong {
+      flex: 1;
+    }
+
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .mapping-grid label {
+      display: grid;
+      gap: 5px;
+      font-size: .9rem;
+    }
+
+    .mapping-grid select,
+    .field input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--line, #ccc);
+      border-radius: 8px;
+      background: white;
+    }
+
+    .progress-log {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .progress-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f5f1eb;
+      font-size: .92rem;
+    }
+
+    .status-success {
+      color: #236b42;
+    }
+
+    .status-failed {
+      color: #a33232;
+    }
+
+    @media(max-width:650px) {
+      .mapping-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="/">MÈLTI <span>Studio</span></a>
+
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/mailer">Template Mailer</a>
+      <a href="/segment-builder">Segment Builder</a>
+      <a href="/campaign" class="active">Campaign</a>
+    </nav>
+
+    <div class="pill" id="mode-badge"></div>
+  </header>
+
+  <main>
+
+    <div class="page-head">
+      <h1>Prepare a campaign</h1>
+
+      <p>
+        Select Brevo segment lists and choose their previously
+        generated emails from the output folder. MELTI Studio
+        updates the shared Brevo template and then adds each
+        segment's contacts to the campaign list.
+      </p>
+    </div>
+
+    <!-- STEP 1: CAMPAIGN DESTINATION -->
+
+    <section class="step">
+      <h2>
+        <span class="step-num">1</span>
+        Campaign destination
+      </h2>
+
+      <label class="field">
+        <span>Campaign list (target)</span>
+        <select id="target-list">
+          <option value="">Loading Brevo lists…</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Shared Brevo template ID</span>
+        <input
+          id="brevo-template-id"
+          type="number"
+          min="1"
+          placeholder="Enter the Brevo template ID"
+        />
+      </label>
+    </section>
+
+    <!-- STEP 2: SOURCE LISTS -->
+
+    <section class="step">
+      <h2>
+        <span class="step-num">2</span>
+        Select source segment lists
+      </h2>
+
+      <p class="muted">
+        Select one or more Brevo lists. For each list,
+        map the matching saved segment and choose a
+        generated HTML email from the output folder.
+      </p>
+
+      <div id="source-lists" class="campaign-list">
+        Loading lists…
+      </div>
+
+      <button
+        class="btn ghost small"
+        id="refresh-lists"
+        type="button"
+      >
+        Refresh Brevo lists
+      </button>
+    </section>
+
+    <!-- STEP 3: PREPARE CAMPAIGN -->
+
+    <section class="step">
+      <h2>
+        <span class="step-num">3</span>
+        Prepare campaign
+      </h2>
+
+      <div class="actions">
+        <button
+          class="btn"
+          id="start-campaign"
+          type="button"
+          disabled
+        >
+          Prepare campaign
+        </button>
+
+        <span class="muted" id="start-note">
+          Select a generated email for every source list.
+        </span>
+      </div>
+    </section>
+
+    <!-- STEP 4: CAMPAIGN PROGRESS -->
+
+    <section class="step" id="run-section" hidden>
+      <h2>
+        <span class="step-num">4</span>
+        Campaign progress
+      </h2>
+
+      <div id="run-status" class="status"></div>
+
+      <div id="run-error" class="error" hidden></div>
+
+      <div id="progress-log" class="progress-log"></div>
+
+      <div id="run-summary"></div>
+    </section>
+
+  </main>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/campaign.js"></script>
+
+</body>
+</html>

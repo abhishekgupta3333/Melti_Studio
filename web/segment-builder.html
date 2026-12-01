@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Segment Builder · MELTI Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23c68b4e%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-family=%27Georgia%27 font-weight=%27bold%27 text-anchor=%27middle%27 fill=%27%232e1a10%27%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MÈLTI <span>Studio</span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/mailer">Template Mailer</a>
+      <a href="/segment-builder" class="active">Segment Builder</a>
+    </nav>
+    <div class="pill" id="mode-badge"></div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <h1>Segment Builder</h1>
+      <p>Filter your respondent file into a segment, build an aggregated brief, and send it to the email agent.</p>
+    </div>
+    <div class="notice warn" id="config-banner" hidden></div>
+
+    <!-- 1 Upload -->
+    <section class="step" id="step-upload">
+      <h2><span class="step-num">1</span> Upload respondent file</h2>
+      <p class="sub">Excel (.xlsx) with a <code>Respondents</code> sheet in the fixed 102-column format. The file stays in server memory and is never sent to the workflow.</p>
+      <div id="upload-error" class="error" hidden></div>
+      <div id="dropzone" class="dropzone" tabindex="0">
+        <strong id="dz-title">Drop the .xlsx here, or click to choose</strong>
+        <span class="muted" id="dz-sub">Only aggregated results go into the brief.</span>
+        <input type="file" id="file-input" accept=".xlsx" hidden />
+      </div>
+      <div id="loaded" class="loaded-file" hidden>
+        <div class="notice ok" style="margin:0" id="loaded-text"></div>
+        <button class="btn ghost small" id="replace-file" type="button">Replace file</button>
+      </div>
+    </section>
+
+    <!-- 2 Filters -->
+    <section class="step locked" id="step-filters">
+      <h2><span class="step-num">2</span> Add filters</h2>
+      <p class="sub">Pick a category, then an attribute, then set the values. Filters combine with AND.</p>
+      <div class="grid2">
+        <label class="field"><span>Category</span><select id="cat-sel"></select></label>
+        <label class="field"><span>Attribute</span><select id="attr-sel"></select></label>
+      </div>
+      <div id="sensitive-note" class="notice warn" hidden>Sensitive attribute: used locally for filtering only, never sent to the workflow.</div>
+      <div id="value-area"></div>
+      <div class="actions"><button class="btn" id="add-filter" disabled>Add filter</button><span class="muted" id="filter-msg"></span></div>
+
+      <h3>Active filters</h3>
+      <div id="filter-chips" class="chips"></div>
+      <div class="actions" id="clear-row" hidden><button class="btn ghost small" id="clear-filters">Clear all filters</button></div>
+    </section>
+
+    <!-- Segment -->
+    <section class="step locked" id="step-segment">
+      <h2>Segment</h2>
+      <div class="metrics">
+        <div class="metric"><div class="v" id="m-size">–</div><div class="l">Respondents in segment</div></div>
+        <div class="metric"><div class="v" id="m-share">–</div><div class="l">Share of total</div></div>
+        <div class="metric"><div class="v" id="m-filters">0</div><div class="l">Active filters</div></div>
+      </div>
+      <div id="seg-warning" class="notice" hidden></div>
+      <div class="table-wrap" id="preview-wrap" hidden><table class="data" id="preview-table"></table></div>
+      <p class="muted" id="preview-caption" hidden></p>
+    </section>
+
+    <!-- 3 Brief -->
+    <section class="step locked" id="step-brief">
+      <h2><span class="step-num">3</span> Build segment brief</h2>
+      <div class="grid2">
+        <label class="field"><span>Segment name</span><input type="text" id="seg-name" placeholder="e.g. Dark cocoa, low-sugar gym-goers" /></label>
+        <label class="field"><span>Individual respondent ID <em>(optional)</em></span><input type="text" id="resp-id" placeholder="e.g. GZ-BLR-0007" /></label>
+      </div>
+      <label class="field"><span>Which agent writes the email?</span><select id="agent-sel"></select></label>
+      <label class="field">
+        <span>Custom instructions <em>(optional, used only with the Custom agent)</em></span>
+        <textarea id="custom-text" rows="3" disabled placeholder="e.g. Keep it under 120 words. Open with a question. End with a 10% first-order code."></textarea>
+        <div class="counter" id="custom-count"></div>
+      </label>
+      <div class="actions"><button class="btn" id="build-brief" disabled>Build segment brief</button><span class="muted" id="brief-msg"></span></div>
+      <div id="brief-error" class="error" hidden style="margin-top:12px"></div>
+      <div id="stale-warning" class="notice warn" hidden style="margin-top:12px">Something changed since this brief was built. Rebuild the brief before sending.</div>
+      <div id="brief-ready" hidden style="margin-top:14px">
+        <div class="notice ok" id="brief-ready-text"></div>
+        <details class="box"><summary>Brief sent to the workflow</summary><pre id="brief-json"></pre></details>
+        <details class="box"><summary>Local audit (not sent)</summary><ul id="audit-list"></ul></details>
+        <div class="actions"><button class="btn ghost small" id="dl-brief">Download brief JSON</button></div>
+      </div>
+    </section>
+
+    <!-- 4 Send -->
+    <section class="step locked" id="step-send">
+      <h2><span class="step-num">4</span> Send to the email workflow</h2>
+      <label class="check"><input type="checkbox" id="confirm" disabled /> I have checked the brief and want to send it now.</label>
+      <div class="actions"><button class="btn" id="send" disabled>Send to workflow</button></div>
+      <div id="send-status" class="status" style="margin-top:12px" hidden></div>
+      <ul class="progress-log" id="progress-log" hidden></ul>
+      <div id="send-error" class="error" hidden></div>
+
+      <div id="result" hidden style="margin-top:16px">
+        <div class="notice ok" id="result-text"></div>
+        <div class="email-card email-out" id="email-out"></div>
+        <div class="actions" style="margin-top:12px"><button class="btn ghost small" id="dl-email">Download email (Markdown)</button></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/segment-builder.js"></script>
+</body>
+</html>

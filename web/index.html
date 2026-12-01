@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MELTI Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23c68b4e%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 font-family=%27Georgia%27 font-weight=%27bold%27 text-anchor=%27middle%27 fill=%27%232e1a10%27%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MÈLTI <span>Studio</span></a>
+    <nav class="nav">
+      <a href="/" class="active">Home</a>
+      <a href="/mailer">Template Mailer</a>
+      <a href="/segment-builder">Segment Builder</a>
+      <a href="/campaign">Campaign</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <h1>Two ways to write a segment email</h1>
+      <p>Same internal workflow platform, two different inputs. Pick the one that fits the job.</p>
+    </div>
+
+    <div class="home-grid">
+      <a class="home-card" href="/mailer">
+        <h2>Template Mailer</h2>
+        <p>Start from a fixed HTML template and a ready-made segment. The workflow writes the copy; it is dropped into the template placeholders and shown as the finished email.</p>
+        <ol>
+          <li>Pick a template</li>
+          <li>Pick a saved segment</li>
+          <li>Write the purpose, then generate</li>
+        </ol>
+        <div class="foot"><span class="pill" id="pill-mailer">checking…</span><span class="go">Open →</span></div>
+      </a>
+
+      <a class="home-card" href="/segment-builder">
+        <h2>Segment Builder</h2>
+        <p>Start from your respondent Excel file. Filter the people, build an aggregated brief (no personal data leaves the machine), and let the chosen email agent write the copy.</p>
+        <ol>
+          <li>Upload the respondent file</li>
+          <li>Filter to a segment, build the brief</li>
+          <li>Pick an agent, send, read the email</li>
+        </ol>
+        <div class="foot"><span class="pill" id="pill-segments">checking…</span><span class="go">Open →</span></div>
+      </a>
+    </div>
+  </main>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (async () => {
+      const set = (id, s) => {
+        const el = $(id);
+        if (!s) { el.textContent = "status unavailable"; return; }
+        if (s.stub) { el.className = "pill stub"; el.textContent = "Stub mode"; }
+        else if (s.ready) { el.className = "pill ready"; el.textContent = "Connected"; }
+        else { el.className = "pill off"; el.textContent = "Needs .env: " + s.missing.join(", "); }
+      };
+      try {
+        const st = await fetchJson("/api/status");
+        set("pill-mailer", st.mailer);
+        set("pill-segments", st.segment_builder);
+      } catch { set("pill-mailer", null); set("pill-segments", null); }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+{
+  "type": "object",
+  "description": "Segment brief built from respondent data. The routing block selects the email agent. The brief contains aggregated results only, never individual records except the optional single-person view. custom_instructions are style guidance only and never override constraints.avoid.",
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "routing": {
+      "type": "object",
+      "description": "Read by the workflow's conditional logic to choose the agent.",
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "enum": ["professional", "witty", "warm", "custom"],
+          "description": "professional: formal, precise. witty: slick, clever, funny. warm: friendly, conversational. custom: follow custom_instructions."
+        }
+      },
+      "required": ["agent_id"],
+      "additionalProperties": false
+    },
+    "custom_instructions": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "User-written style instructions. Required when routing.agent_id is 'custom', ignored otherwise."
+    },
+    "brief": {
+      "type": "object",
+      "properties": {
+        "segment": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "size": { "type": "integer", "minimum": 0 },
+            "size_of_total": { "type": "integer", "minimum": 0 },
+            "percentages_reported": { "type": "boolean" },
+            "small_group": { "type": "boolean" }
+          },
+          "required": ["name", "size", "size_of_total", "percentages_reported", "small_group"]
+        },
+        "audience": {
+          "type": "object",
+          "description": "Top answers per audience field.",
+          "additionalProperties": { "$ref": "#/$defs/topValues" }
+        },
+        "core_traits": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "attribute": { "type": "string" },
+              "top_value": { "type": "string" },
+              "count": { "type": "integer", "minimum": 0 },
+              "of": { "type": "integer", "minimum": 0 },
+              "share": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "required": ["attribute", "top_value", "count", "of"]
+          }
+        },
+        "product": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/topValues" }
+        },
+        "motivation": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/topValues" }
+        },
+        "tone": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/topValues" }
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "avoid": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["avoid"]
+        },
+        "individual": {
+          "type": "object",
+          "description": "Only present for a single-person email. Use at most 3 to 4 of these fields.",
+          "properties": {
+            "note": { "type": "string" },
+            "flavour_interest_list": { "type": "array", "items": { "type": "string" } },
+            "hc_product_pain_points": { "type": "array", "items": { "type": "string" } },
+            "hc_consumption_occasions": { "type": "array", "items": { "type": "string" } },
+            "hc_purchase_channel": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["segment", "audience", "core_traits", "product", "motivation", "tone", "constraints"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema_version", "created_at", "routing", "brief"],
+  "if": {
+    "properties": {
+      "routing": { "properties": { "agent_id": { "const": "custom" } }, "required": ["agent_id"] }
+    },
+    "required": ["routing"]
+  },
+  "then": {
+    "required": ["custom_instructions"]
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "topValues": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "of": { "type": "integer", "minimum": 0 },
+          "share": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["value", "count", "of"]
+      }
+    }
+  }
+}
