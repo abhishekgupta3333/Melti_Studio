@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import io
 import threading
+from pathlib import Path
 import uuid
 from collections import OrderedDict
 from typing import Any
@@ -180,113 +181,90 @@ async def brevo_campaign_lists(_request: Request) -> JSONResponse:
         lists = await run_in_threadpool(brevo_campaign.list_brevo_lists)
     except brevo_campaign.BrevoCampaignError as exc:
         raise _bad(str(exc), 502) from None
-    return JSONResponse({"lists": [{"id": x.get("id"), "name": x.get("name"), "totalSubscribers": x.get("totalSubscribers", 0)} for x in lists]})
+    return JSONResponse({"lists": [{"id": x.get("id"), "name": x.get("name"), "totalContacts": x.get("totalContacts", 0)} for x in lists]})
 
 
-async def brevo_campaign_output_files(request: Request) -> JSONResponse:
+async def brevo_output_files(request: Request) -> JSONResponse:
     segment_id = request.path_params["segment_id"]
-
+    saved_segments.reload()
     try:
         saved_segments.get(segment_id)
     except KeyError:
-        raise _bad("Unknown saved segment.", 404) from None
+        raise _bad(f"Unknown segment: {segment_id}", 404) from None
 
+    output_root = cfg.mailer.output_dir.resolve()
+    segment_dir = (output_root / segment_id).resolve()
+    if segment_dir == output_root:
+        raise _bad("Invalid segment output directory.", 404)
     try:
-        files = await run_in_threadpool(
-            brevo_campaign.list_generated_emails,
-            cfg.mailer.output_dir,
-            segment_id,
-        )
-    except brevo_campaign.BrevoCampaignError as exc:
-        raise _bad(str(exc), 400) from None
+        segment_dir.relative_to(output_root)
+    except ValueError:
+        raise _bad("Invalid segment output directory.", 404) from None
 
-    return JSONResponse({
-        "segment_id": segment_id,
-        "files": files,
-    })
+    files = []
+    if segment_dir.is_dir():
+        for path in sorted(segment_dir.rglob("*")):
+            if path.suffix.lower() != ".html" or not path.is_file():
+                continue
+            resolved_path = path.resolve()
+            try:
+                resolved_path.relative_to(segment_dir)
+            except ValueError:
+                continue
+            files.append({
+                "name": path.name,
+                "relative_path": path.relative_to(segment_dir).as_posix(),
+            })
+    return JSONResponse({"files": files})
 
 
 async def brevo_campaign_start(request: Request) -> JSONResponse:
     body = await _json(request)
-
     selected = body.get("selected_lists")
-
     if not isinstance(selected, list) or not selected:
         raise _bad("Select at least one Brevo source list.")
-
     try:
         target_id = int(body.get("target_list_id"))
-        template_id = int(
-            body.get("brevo_template_id")
-            or __import__("os").getenv("BREVO_SHARED_TEMPLATE_ID", "")
-        )
+        template_id = int(body.get("brevo_template_id") or __import__("os").getenv("BREVO_SHARED_TEMPLATE_ID", ""))
     except (TypeError, ValueError):
-        raise _bad(
-            "Choose a valid campaign list and shared template ID."
-        ) from None
-
+        raise _bad("Choose a valid campaign list and Brevo template ID.") from None
     if not __import__("os").getenv("BREVO_API_KEY"):
         raise _bad("BREVO_API_KEY is missing from .env")
 
+    # The user selects an existing generated HTML file. Do not regenerate it.
+    output_root = cfg.mailer.output_dir.resolve()
     normalized = []
     seen = set()
-
     for item in selected:
-
         if not isinstance(item, dict):
-            raise _bad(
-                "Each selected list needs list_id, segment_id and output_file."
-            )
-
+            raise _bad("Each selected list needs list_id, segment_id and html_file.")
         try:
             list_id = int(item.get("list_id"))
-            segment_id = str(item.get("segment_id") or "")
-            output_file = str(item.get("output_file") or "")
+            segment_id = str(item.get("segment_id") or "").strip()
+            relative_html = str(item.get("html_file") or "").strip()
             list_name = str(item.get("list_name") or list_id)
-
             saved_segments.get(segment_id)
-
+            if not relative_html or Path(relative_html).is_absolute():
+                raise ValueError("Invalid HTML file selection")
+            segment_dir = (output_root / segment_id).resolve()
+            segment_dir.relative_to(output_root)
+            html_path = (segment_dir / relative_html).resolve()
+            html_path.relative_to(segment_dir)
+            if not html_path.is_file() or html_path.suffix.lower() != ".html":
+                raise ValueError("Selected HTML file does not exist")
         except (TypeError, ValueError, KeyError):
-            raise _bad(
-                "A selected list has an invalid segment mapping."
-            ) from None
-
+            raise _bad("A selected list has an invalid segment or HTML file selection.") from None
         if list_id == target_id:
-            raise _bad(
-                "The campaign destination cannot also be a source list."
-            )
-
+            raise _bad("The campaign destination list cannot also be a source list.")
         if list_id in seen:
             raise _bad("A source list was selected more than once.")
-
-        if not output_file:
-            raise _bad(
-                f"Choose a generated email for {list_name}."
-            )
-
-        # Validate that the selected file belongs to this segment.
-        try:
-            brevo_campaign.read_generated_email(
-                cfg.mailer.output_dir,
-                output_file,
-            )
-        except brevo_campaign.BrevoCampaignError as exc:
-            raise _bad(
-                f"Invalid generated email for {list_name}: {exc}"
-            ) from None
-
-        if not output_file.startswith(segment_id + "/"):
-            raise _bad(
-                f"The selected email does not belong to segment {segment_id}."
-            )
-
         seen.add(list_id)
-
         normalized.append({
             "list_id": list_id,
             "list_name": list_name,
             "segment_id": segment_id,
-            "output_file": output_file,
+            "local_html_path": str(html_path),
+            "local_html_name": html_path.name,
         })
 
     job_id = jobs.create("brevo_campaign")
@@ -297,16 +275,16 @@ async def brevo_campaign_start(request: Request) -> JSONResponse:
 
     def _work() -> dict[str, Any]:
         return brevo_campaign.run_campaign(
-            selected_lists=normalized,
-            target_list_id=target_id,
-            brevo_template_id=template_id,
-            output_dir=cfg.mailer.output_dir,
-            progress=_progress,
+            selected_lists=normalized, target_list_id=target_id,
+            brevo_template_id=template_id, email_purpose="",
+            additional_instructions="", templates_registry=templates,
+            segments_registry=saved_segments, mailer_config=cfg.mailer,
+            generate_email=generate_filled_email, progress=_progress,
         )
 
     jobs.run_in_thread(job_id, _work)
-
     return JSONResponse({"job_id": job_id})
+
 
 # ═════════════════════════ Segment Builder ═════════════════════════
 #
@@ -475,13 +453,13 @@ routes = [
     Route("/api/mailer/segments", mailer_segments),
     Route("/api/mailer/generate", mailer_generate, methods=["POST"]),
     Route("/api/brevo/lists", brevo_campaign_lists),
+    Route("/api/brevo/output-files/{segment_id}", brevo_output_files),
     Route("/api/brevo/campaign", brevo_campaign_start, methods=["POST"]),
     Route("/api/segment-builder/meta", seg_meta),
     Route("/api/segment-builder/upload", seg_upload, methods=["POST"]),
     Route("/api/segment-builder/preview", seg_preview, methods=["POST"]),
     Route("/api/segment-builder/brief", seg_brief, methods=["POST"]),
     Route("/api/segment-builder/send", seg_send, methods=["POST"]),
-    Route("/api/brevo/output-files/{segment_id}", brevo_campaign_output_files),
     Mount("/static", StaticFiles(directory=str(cfg.web_dir)), name="static"),
 ]
 
