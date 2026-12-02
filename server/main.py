@@ -1,14 +1,16 @@
 """
-MELTI Studio — one Starlette app, two pages.
+MELTI Studio — one Starlette app, three pages.
 
 Pages
   GET /                  home
   GET /mailer            Template Mailer      (templates + saved segments → workflow → filled HTML)
+  GET /campaign          Brevo Campaign
   GET /segment-builder   Segment Builder      (respondent Excel → filters → brief → workflow → email copy)
 
 Shared
   GET  /api/status                            which page is configured / stubbed
   GET  /api/jobs/{job_id}                     poll any background job
+  POST /api/brevo/webhook                     update shared template for a contact's segment
 
 Template Mailer
   GET  /api/mailer/templates
@@ -26,6 +28,9 @@ Segment Builder
 from __future__ import annotations
 
 import io
+import hmac
+import logging
+import os
 import threading
 from pathlib import Path
 import uuid
@@ -54,8 +59,35 @@ from .segment_builder import workflow as seg_workflow
 cfg = load_config()
 templates = TemplateRegistry(cfg.mailer.templates_dir)
 saved_segments = SegmentRegistry(cfg.mailer.segments_dir)
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter(
+        "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    ))
+    logger.addHandler(_handler)
+logger.propagate = False
 
 MAX_UPLOAD_BYTES = 30 * 1024 * 1024
+
+
+def _non_negative_int_env(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RuntimeError(f"{name} must be a whole number.") from None
+    if value < 0:
+        raise RuntimeError(f"{name} must be zero or greater.")
+    return value
+
+
+BREVO_WEBHOOK_EVENT_DELAY_SECONDS = _non_negative_int_env(
+    "BREVO_WEBHOOK_EVENT_DELAY_SECONDS", 5
+)
 
 
 def _bad(msg: str, status: int = 400) -> HTTPException:
@@ -218,6 +250,152 @@ async def brevo_output_files(request: Request) -> JSONResponse:
     return JSONResponse({"files": files})
 
 
+def _read_latest_segment_html(
+    output_root: Path, segment_id: str, segment_name: str
+) -> tuple[Path, str]:
+    output_root = output_root.resolve()
+    if not output_root.is_dir():
+        raise FileNotFoundError
+    for folder_name in dict.fromkeys((segment_name, segment_id)):
+        html_files = []
+        for candidate in output_root.iterdir():
+            if candidate.name.casefold() != folder_name.casefold():
+                continue
+            segment_dir = candidate.resolve()
+            if segment_dir == output_root:
+                continue
+            try:
+                segment_dir.relative_to(output_root)
+            except ValueError:
+                continue
+            if not segment_dir.is_dir():
+                continue
+            for path in segment_dir.rglob("*"):
+                if path.suffix.lower() != ".html" or not path.is_file():
+                    continue
+                resolved_path = path.resolve()
+                try:
+                    resolved_path.relative_to(segment_dir)
+                except ValueError:
+                    continue
+                html_files.append(path)
+
+        if html_files:
+            latest = max(
+                html_files,
+                key=lambda path: (path.stat().st_mtime_ns, path.as_posix().casefold()),
+            )
+            return latest, latest.read_text(encoding="utf-8")
+    raise FileNotFoundError
+
+
+async def brevo_template_webhook(request: Request) -> JSONResponse:
+    expected_secret = os.getenv("BREVO_WEBHOOK_SECRET", "").strip()
+    if not expected_secret:
+        raise _bad("BREVO_WEBHOOK_SECRET is not configured.", 503)
+    received_secret = request.headers.get("x-webhook-secret", "")
+    if not hmac.compare_digest(received_secret, expected_secret):
+        raise _bad("Unauthorized.", 401)
+
+    body = await _json(request)
+    attributes = body.get("attributes")
+    if not isinstance(attributes, dict):
+        raise _bad("Payload must include contact attributes.")
+    first_name = attributes.get("FIRSTNAME")
+    segment_name = attributes.get("LASTNAME")
+    if not isinstance(first_name, str) or not first_name.strip():
+        raise _bad("Payload must include attributes.FIRSTNAME.")
+    if not isinstance(segment_name, str) or not segment_name.strip():
+        raise _bad("Payload must include attributes.LASTNAME.")
+    try:
+        contact_id = int(body.get("contact_id"))
+    except (TypeError, ValueError):
+        raise _bad("Payload must include a valid contact_id.") from None
+    if isinstance(body.get("contact_id"), bool) or contact_id <= 0:
+        raise _bad("Payload must include a positive contact_id.")
+    recipient_email = body.get("email")
+    if not isinstance(recipient_email, str) or not recipient_email.strip():
+        raise _bad("Payload must include a contact email.")
+
+    saved_segments.reload()
+    matching_segments = [
+        segment for segment in saved_segments.list()
+        if segment.name.strip().casefold() == segment_name.strip().casefold()
+    ]
+    if not matching_segments:
+        raise _bad(f"Unknown segment name: {segment_name.strip()}", 404)
+    if len(matching_segments) > 1:
+        raise _bad(f"Segment name is ambiguous: {segment_name.strip()}", 409)
+    segment = matching_segments[0]
+
+    try:
+        template_id = int(os.getenv("BREVO_SHARED_TEMPLATE_ID", ""))
+    except ValueError:
+        raise _bad("BREVO_SHARED_TEMPLATE_ID must be configured as a whole number.", 503) from None
+    if template_id <= 0:
+        raise _bad("BREVO_SHARED_TEMPLATE_ID must be greater than zero.", 503)
+    if not os.getenv("BREVO_API_KEY", "").strip():
+        raise _bad("BREVO_API_KEY is not configured.", 503)
+
+    try:
+        html_path, html = await run_in_threadpool(
+            _read_latest_segment_html,
+            cfg.mailer.output_dir.resolve(),
+            segment.id,
+            segment_name.strip(),
+        )
+    except FileNotFoundError:
+        raise _bad(f"No HTML output found for segment: {segment.name}", 404) from None
+    if not html.strip():
+        raise _bad(f"The latest HTML output for segment {segment.name} is empty.")
+
+    email_version = (
+        "A" if segment.name.strip().casefold() == "regular drinkers" else "B"
+    )
+    relative_html_path = html_path.relative_to(
+        cfg.mailer.output_dir.resolve()
+    ).as_posix()
+    event_properties = {
+        "email_version": email_version,
+        "segment": segment.name,
+    }
+    logger.info("selected_html_path=%s", relative_html_path)
+
+    def _send_event(_job_id: str) -> dict[str, Any]:
+        confirmation = brevo_campaign.update_template_then_send_event(
+            template_id,
+            html,
+            contact_id,
+            recipient_email.strip(),
+            event_properties,
+            BREVO_WEBHOOK_EVENT_DELAY_SECONDS,
+        )
+        return {
+            "event_name": "email_updated",
+            "segment": segment.name,
+            "email_version": email_version,
+            "event_sent": True,
+            "send_request_confirmed": confirmation["confirmed"],
+        }
+
+    job_id = jobs.run_serialized("brevo_webhook_event", _send_event)
+
+    return JSONResponse({
+        "accepted": True,
+        "segment": segment.name,
+        "template_id": template_id,
+        "html_file": relative_html_path,
+        "event_name": "email_updated",
+        "email_version": email_version,
+        "job_id": job_id,
+        "message": (
+            "Template update queued for FIFO processing; email_updated will be sent "
+            f"after {BREVO_WEBHOOK_EVENT_DELAY_SECONDS} seconds. The shared template "
+            "remains locked until confirmation or timeout."
+        ),
+    }, status_code=202)
+
+
 async def brevo_campaign_start(request: Request) -> JSONResponse:
     body = await _json(request)
     selected = body.get("selected_lists")
@@ -267,22 +445,21 @@ async def brevo_campaign_start(request: Request) -> JSONResponse:
             "local_html_name": html_path.name,
         })
 
-    job_id = jobs.create("brevo_campaign")
+    def _work(job_id: str) -> dict[str, Any]:
+        def _progress(entry: dict[str, Any]) -> None:
+            jobs.update(job_id, status="running")
+            jobs.append_to(job_id, "progress", entry, keep=100)
 
-    def _progress(entry: dict[str, Any]) -> None:
-        jobs.update(job_id, status="running")
-        jobs.append_to(job_id, "progress", entry, keep=100)
+        with brevo_campaign.SHARED_TEMPLATE_LOCK:
+            return brevo_campaign.run_campaign(
+                selected_lists=normalized, target_list_id=target_id,
+                brevo_template_id=template_id, email_purpose="",
+                additional_instructions="", templates_registry=templates,
+                segments_registry=saved_segments, mailer_config=cfg.mailer,
+                generate_email=generate_filled_email, progress=_progress,
+            )
 
-    def _work() -> dict[str, Any]:
-        return brevo_campaign.run_campaign(
-            selected_lists=normalized, target_list_id=target_id,
-            brevo_template_id=template_id, email_purpose="",
-            additional_instructions="", templates_registry=templates,
-            segments_registry=saved_segments, mailer_config=cfg.mailer,
-            generate_email=generate_filled_email, progress=_progress,
-        )
-
-    jobs.run_in_thread(job_id, _work)
+    job_id = jobs.run_serialized("brevo_campaign", _work)
     return JSONResponse({"job_id": job_id})
 
 
@@ -454,6 +631,7 @@ routes = [
     Route("/api/mailer/generate", mailer_generate, methods=["POST"]),
     Route("/api/brevo/lists", brevo_campaign_lists),
     Route("/api/brevo/output-files/{segment_id}", brevo_output_files),
+    Route("/api/brevo/webhook", brevo_template_webhook, methods=["POST"]),
     Route("/api/brevo/campaign", brevo_campaign_start, methods=["POST"]),
     Route("/api/segment-builder/meta", seg_meta),
     Route("/api/segment-builder/upload", seg_upload, methods=["POST"]),

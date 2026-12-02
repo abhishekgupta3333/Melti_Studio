@@ -71,3 +71,31 @@ BREVO_SHARED_TEMPLATE_ID=your_shared_brevo_template_id
 Select existing HTML files under `output/<segment_id>/`. Configure the `MAILER_*` workflow settings only if you also need to generate those files with Template Mailer. Open `http://localhost:8000/campaign` after starting MELTI Studio.
 
 **Shared-template behaviour:** this intentionally updates the same Brevo template once per selected segment, in sequence, and adds that segment's contacts immediately after the update succeeds, as requested. It does not create separate Brevo templates or send emails itself.
+
+## Segment Template Update Webhook
+
+Configure the incoming webhook to `POST /api/brevo/webhook` on the MELTI Studio server and include the shared secret in the `x-webhook-secret` header. The JSON body should include `contact_id`, `email`, `attributes.FIRSTNAME`, and `attributes.LASTNAME`; `LASTNAME` must match a saved segment name (case-insensitive), such as `Regular Drinkers`:
+
+```json
+{
+  "contact_id": 12345,
+  "email": "ada@example.com",
+  "attributes": {
+    "FIRSTNAME": "Ada",
+    "LASTNAME": "Regular Drinkers"
+  }
+}
+```
+
+The handler uses `attributes.LASTNAME` to find the matching output folder by display name (case-insensitive), falling back to the saved segment ID folder. It selects the most recently modified `.html` file under that folder and logs only its path, then queues a job to update `BREVO_SHARED_TEMPLATE_ID` using the `BREVO_API_KEY`. Webhook and campaign jobs use one in-memory FIFO worker because they share the same template ID; each job updates the template, waits `BREVO_WEBHOOK_EVENT_DELAY_SECONDS` (default 5 seconds), and sends an `email_updated` event for the payload's `contact_id`, with `segment` and `email_version` (`A` for Regular Drinkers, `B` otherwise) event properties. It then waits for Brevo's transactional `requests` event for that contact and template before processing the next queued job. This prevents another segment from overwriting the template before Brevo accepts the send request, but means simultaneous contacts are handled sequentially. If confirmation times out, the job is marked as failed and the next queued job can proceed. In the Brevo automation, change the `email_updated` Wait Until timeout from 60 seconds to at least 5 minutes (10 minutes is safer for bursts); contacts may wait in this queue before their event is sent. The webhook response includes a `job_id` that can be checked at `/api/jobs/{job_id}`. A `requests` event confirms Brevo accepted a send request, not delivery. The confirmation timeout and polling interval use `BREVO_SEND_CONFIRM_TIMEOUT_SECONDS` (default 1800) and `BREVO_SEND_CONFIRM_POLL_SECONDS` (default 10). The queue is in memory and is lost if the server restarts, so keep the server process running while jobs are pending. Run one application process/worker so all jobs share the same FIFO queue. The server must have the generated output files available locally. Configure `BREVO_WEBHOOK_SECRET` in `.env`; see `.env.example`.
+
+Configure the provider to call this Python route rather than the standalone legacy `webhook.ts` handler.
+
+### Expose the local webhook with ngrok
+
+1. Start MELTI Studio in one terminal with `python run.py` (default port `8000`).
+2. In another terminal, run `ngrok http 8000`.
+3. Copy the HTTPS forwarding URL printed by ngrok and configure the provider's webhook URL as `https://<your-ngrok-domain>/api/brevo/webhook`.
+4. Configure the provider to send a `POST` with JSON and the header `x-webhook-secret` set to the same value as `BREVO_WEBHOOK_SECRET` in `.env`.
+
+Keep both terminals running so queued webhook jobs can finish. The ngrok URL may change when its tunnel restarts; use a reserved domain if the provider needs a stable URL.
