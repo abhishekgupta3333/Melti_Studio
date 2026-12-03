@@ -58,11 +58,14 @@
       <div id="error" class="error" hidden></div>
       <div id="result" hidden>
         <div class="result-meta" id="result-meta"></div>
-        <div class="actions" style="margin:0 0 12px">
+        <div class="edit-toolbar">
+          <button class="btn ghost small" id="toggle-edit" type="button">Edit text</button>
+          <button class="btn small" id="save-edit" type="button" hidden>Save changes</button>
           <button class="btn ghost small" id="dl-html" type="button">Download HTML</button>
           <button class="btn ghost small" id="open-tab" type="button">Open in new tab</button>
+          <span class="hint" id="edit-hint"></span>
         </div>
-        <iframe id="result-frame" title="Generated email" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+        <iframe id="result-frame" title="Generated email" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin"></iframe>
       </div>
     </section>
   </main>

@@ -3,17 +3,16 @@
 Each page has its own block of settings (different API, different endpoints).
 Nothing fails at import time: a page whose credentials are missing just reports
 what is missing, so you can use one page without configuring the other.
-
-New names are MAILER_* and SEGMENT_*. The variable names from the two original
-projects are still accepted as fallbacks.
 """
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+from .segment_builder.azure_client import missing_vars as _azure_missing_vars
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -88,40 +87,26 @@ class MailerConfig:
 
 
 # ───────────────────────── Segment Builder ─────────────────────────
+#
+# The Segment Builder page no longer calls an external workflow platform.
+# It calls Azure OpenAI directly (server/segment_builder/azure_client.py) to
+# turn an aggregated respondent brief into a segment's `info` text, and it
+# calls Brevo's contacts/import endpoint (server/mailer/brevo_contacts.py) to
+# create a Brevo list for the filtered respondents. SegmentConfig.missing()
+# reports whichever of those two integrations is not configured.
 
 
 @dataclass(frozen=True)
 class SegmentConfig:
-    api_url: str
-    status_base_url: str
-    client_id: str
-    client_secret: str
-    wait_seconds: int
-    max_wait_minutes: int
-    timeout_seconds: int
-    max_retries: int
-    runs_dir: Path
-    node_by_agent: dict[str, str] = field(default_factory=dict)
     stub_mode: bool = False
 
     def missing(self) -> list[str]:
         if self.stub_mode:
             return []
-        pairs = [
-            ("SEGMENT_API_URL", self.api_url),
-            ("SEGMENT_STATUS_URL", self.status_base_url),
-            ("SEGMENT_CLIENT_ID", self.client_id),
-            ("SEGMENT_CLIENT_SECRET", self.client_secret),
-        ]
-        return [n for n, v in pairs if not v]
-
-    @property
-    def headers(self) -> dict[str, str]:
-        return {
-            "Content-Type": "application/json",
-            "x-client-id": self.client_id,
-            "x-client-secret": self.client_secret,
-        }
+        missing = list(_azure_missing_vars())
+        if not os.getenv("BREVO_API_KEY", "").strip():
+            missing.append("BREVO_API_KEY")
+        return missing
 
 
 # ───────────────────────── Whole app ─────────────────────────
@@ -154,23 +139,7 @@ def load_config() -> Config:
         stub_mode=_bool("MAILER_STUB_MODE", default=stub_all),
     )
 
-    node_by_agent = {
-        "professional": _env("SEGMENT_NODE_PROFESSIONAL", default="agent"),
-        "witty": _env("SEGMENT_NODE_WITTY", default="agent_1"),
-        "warm": _env("SEGMENT_NODE_WARM", default="agent_2"),
-        "custom": _env("SEGMENT_NODE_CUSTOM", default="agent_3"),
-    }
     segments = SegmentConfig(
-        api_url=_env("SEGMENT_API_URL", "WORKFLOW_API_URL"),
-        status_base_url=_env("SEGMENT_STATUS_URL", "WORKFLOW_STATUS_URL"),
-        client_id=_env("SEGMENT_CLIENT_ID", "WORKFLOW_CLIENT_ID"),
-        client_secret=_env("SEGMENT_CLIENT_SECRET", "WORKFLOW_CLIENT_SECRET"),
-        wait_seconds=_int("SEGMENT_WAIT_SECONDS", default=15),
-        max_wait_minutes=_int("SEGMENT_MAX_WAIT_MINUTES", default=30),
-        timeout_seconds=_int("SEGMENT_TIMEOUT_SECONDS", default=60),
-        max_retries=_int("SEGMENT_MAX_RETRIES", default=3),
-        runs_dir=ROOT / _env("EMAIL_RUNS_DIR", default="email_runs"),
-        node_by_agent=node_by_agent,
         stub_mode=_bool("SEGMENT_STUB_MODE", default=stub_all),
     )
 

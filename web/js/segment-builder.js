@@ -273,7 +273,7 @@ $("build-brief").addEventListener("click", async () => {
     S.result = null;
     $("result").hidden = true; $("send-error").hidden = true; $("send-status").hidden = true; $("progress-log").hidden = true;
     $("brief-ready-text").textContent =
-      `Brief ready for ${r.audit.size.toLocaleString()} respondents. The local audit below is kept in the app and not sent.`;
+      `Brief ready for ${r.audit.size.toLocaleString()} respondents. The local audit below is kept in the app and not sent to Azure OpenAI.`;
     $("brief-json").textContent = JSON.stringify(r.payload, null, 2);
     const ul = $("audit-list");
     ul.innerHTML = "";
@@ -299,7 +299,7 @@ $("send").addEventListener("click", async () => {
   $("send-error").hidden = true;
   $("result").hidden = true;
   const status = $("send-status"), log = $("progress-log");
-  status.hidden = false; status.innerHTML = `<span class="dot"></span> Sending brief to the workflow…`;
+  status.hidden = false; status.innerHTML = `<span class="dot"></span> Starting…`;
   log.hidden = false; log.innerHTML = "";
   const t0 = Date.now();
   try {
@@ -316,7 +316,7 @@ $("send").addEventListener("click", async () => {
         }
       },
     });
-    status.textContent = "Email ready.";
+    status.textContent = "Segment generated.";
     showResult(job.result);
   } catch (err) {
     status.hidden = true;
@@ -330,51 +330,26 @@ $("send").addEventListener("click", async () => {
 function showResult(r) {
   S.result = r;
   $("result").hidden = false;
+  const seg = r.segment, brevo = r.brevo;
   $("result-text").textContent =
-    `Job ${r.job_id} complete. Saved to ${r.run_folder}  ·  Agent: ${S.meta.agents[r.agent_id] || r.agent_id}  ·  Estimated cost: $${Number(r.estimated_cost_usd || 0).toFixed(4)}`;
-  renderEmail($("email-out"), r);
+    `Segment "${seg.name}" saved as "${seg.id}" in segments_docs/segments.json. It will now appear as a segment on the Template Mailer page.`;
+  $("segment-info-text").textContent = seg.info;
+
+  if (brevo.stub) {
+    $("brevo-result-text").textContent =
+      `STUB_MODE is on: ${brevo.contacts_submitted} contact(s) were prepared but not sent to Brevo.`;
+  } else {
+    $("brevo-result-text").textContent =
+      `${brevo.contacts_submitted} contact(s) submitted to Brevo as list "${brevo.list_name}"` +
+      (brevo.process_id ? ` (processId ${brevo.process_id}).` : ".") +
+      ` Brevo processes imports asynchronously — check the list in Brevo in a minute if it looks empty.`;
+  }
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function renderEmail(root, r) {
-  root.innerHTML = "";
-  if (r.format === "text") {
-    const pre = document.createElement("pre");
-    pre.className = "plain";
-    pre.textContent = r.content;
-    root.appendChild(pre);
-    return;
-  }
-  for (const [key, value] of Object.entries(r.content)) {
-    const h = document.createElement("h4");
-    h.textContent = titleCase(key);
-    root.appendChild(h);
-    if (Array.isArray(value)) {
-      const ul = document.createElement("ul");
-      for (const v of value) {
-        const li = document.createElement("li");
-        li.textContent = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
-        ul.appendChild(li);
-      }
-      root.appendChild(ul);
-    } else if (value && typeof value === "object") {
-      const dl = document.createElement("dl");
-      for (const [k, v] of Object.entries(value)) {
-        const dt = document.createElement("dt"); dt.textContent = titleCase(k);
-        const dd = document.createElement("dd"); dd.textContent = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
-        dl.append(dt, dd);
-      }
-      root.appendChild(dl);
-    } else {
-      const p = document.createElement("p");
-      p.textContent = String(value);
-      root.appendChild(p);
-    }
-  }
-}
-
-$("dl-email").addEventListener("click", () => {
-  if (S.result) downloadText(`email_${S.result.job_id || "run"}.md`, S.result.markdown, "text/markdown");
+$("dl-segment").addEventListener("click", () => {
+  if (!S.result) return;
+  downloadText(`${S.result.segment.id}.json`, JSON.stringify(S.result.segment, null, 2), "application/json");
 });
 
 // ───────────────────────── boot ─────────────────────────

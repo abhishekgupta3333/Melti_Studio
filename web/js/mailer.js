@@ -1,25 +1,59 @@
 // Template Mailer page — pick template + saved segment, post /api/mailer/generate,
 // poll the job, render the filled HTML in a sandboxed iframe.
 
-const state = { template_id: null, segment_id: null, html: "", file: "email" };
+const state = { template_id: null, segment_id: null, html: "", file: "email", saved_to: null, editing: false };
+
+function groupTemplates(templates) {
+  // Map<group, Map<subgroup, Template[]>> — preserves first-seen order.
+  const groups = new Map();
+  for (const t of templates) {
+    const g = t.group || "Templates";
+    const sg = t.subgroup || "General";
+    if (!groups.has(g)) groups.set(g, new Map());
+    const subgroups = groups.get(g);
+    if (!subgroups.has(sg)) subgroups.set(sg, []);
+    subgroups.get(sg).push(t);
+  }
+  return groups;
+}
+
+function templateCard(t) {
+  const el = document.createElement("div");
+  el.className = "template-card";
+  el.dataset.id = t.id;
+  el.innerHTML = `<div class="tname"></div><div class="tdesc"></div>
+    <div class="tmeta"><span></span><button type="button">Preview</button></div>`;
+  el.querySelector(".tname").textContent = t.name;
+  el.querySelector(".tdesc").textContent = t.description || "";
+  el.querySelector(".tmeta span").textContent = `${t.ai_placeholders.length} AI slots`;
+  el.addEventListener("click", () => pick("template", t.id));
+  el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); openPreview(t); });
+  return el;
+}
 
 async function loadTemplates() {
-  const grid = $("template-grid");
+  const root = $("template-grid");
   const { templates } = await fetchJson("/api/mailer/templates");
-  grid.innerHTML = "";
-  if (!templates.length) { grid.textContent = "No templates found. Add a folder under templates/."; return; }
-  for (const t of templates) {
-    const el = document.createElement("div");
-    el.className = "template-card";
-    el.dataset.id = t.id;
-    el.innerHTML = `<div class="tname"></div><div class="tdesc"></div>
-      <div class="tmeta"><span></span><button type="button">Preview</button></div>`;
-    el.querySelector(".tname").textContent = t.name;
-    el.querySelector(".tdesc").textContent = t.description || "";
-    el.querySelector(".tmeta span").textContent = `${t.ai_placeholders.length} AI slots`;
-    el.addEventListener("click", () => pick("template", t.id));
-    el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); openPreview(t); });
-    grid.appendChild(el);
+  root.innerHTML = "";
+  root.className = "";
+  if (!templates.length) { root.textContent = "No templates found. Add a folder under templates/<Group>/<Subgroup>/."; return; }
+
+  const groups = groupTemplates(templates);
+  for (const [groupName, subgroups] of groups) {
+    const groupEl = document.createElement("section");
+    groupEl.className = "template-group";
+    groupEl.innerHTML = `<h3 class="template-group-title"></h3>`;
+    groupEl.querySelector(".template-group-title").textContent = groupName;
+    for (const [subgroupName, list] of subgroups) {
+      const subEl = document.createElement("div");
+      subEl.className = "template-subgroup";
+      subEl.innerHTML = `<div class="template-subgroup-title"></div><div class="template-grid"></div>`;
+      subEl.querySelector(".template-subgroup-title").textContent = subgroupName;
+      const grid = subEl.querySelector(".template-grid");
+      for (const t of list) grid.appendChild(templateCard(t));
+      groupEl.appendChild(subEl);
+    }
+    root.appendChild(groupEl);
   }
 }
 
@@ -111,8 +145,11 @@ function showResult(job) {
   }
   $("result-meta").innerHTML = meta.join(" · ");
   state.html = job.html;
+  state.saved_to = job.saved_to || null;
   state.file = slugify(`${state.segment_id}_${state.template_id}`, "email");
+  stopEditing();
   $("result-frame").srcdoc = job.html;
+  $("edit-hint").textContent = "";
   $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -121,6 +158,56 @@ $("open-tab").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([state.html], { type: "text/html;charset=utf-8" }));
   window.open(url, "_blank");
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+
+// ── in-browser text editing of the generated preview ──
+// The iframe keeps "allow-same-origin" so the parent can reach into its
+// document and flip native designMode on — this lets the user click into
+// any text in the rendered email and edit it directly, with no separate
+// text-editing UI to build or keep in sync with the HTML.
+const resultFrame = $("result-frame");
+
+function startEditing() {
+  const doc = resultFrame.contentDocument;
+  if (!doc) return;
+  try { doc.designMode = "on"; } catch { /* sandboxed differently than expected */ }
+  resultFrame.classList.add("editing");
+  state.editing = true;
+  $("toggle-edit").textContent = "Stop editing";
+  $("save-edit").hidden = false;
+  $("edit-hint").textContent = "Click any text in the preview to edit it, then Save changes.";
+}
+
+function stopEditing() {
+  const doc = resultFrame.contentDocument;
+  if (doc) { try { doc.designMode = "off"; } catch { /* ignore */ } }
+  resultFrame.classList.remove("editing");
+  state.editing = false;
+  $("toggle-edit").textContent = "Edit text";
+  $("save-edit").hidden = true;
+}
+
+$("toggle-edit").addEventListener("click", () => {
+  if (!state.html) return;
+  state.editing ? stopEditing() : startEditing();
+});
+
+$("save-edit").addEventListener("click", async () => {
+  const doc = resultFrame.contentDocument;
+  if (!doc) return;
+  const edited = "<!doctype html>\n" + doc.documentElement.outerHTML;
+  state.html = edited;
+  $("edit-hint").textContent = "Saving…";
+  if (!state.saved_to) {
+    $("edit-hint").textContent = "Kept in this tab (this run wasn't saved to a file).";
+    return;
+  }
+  try {
+    await postJson("/api/mailer/save", { saved_to: state.saved_to, html: edited });
+    $("edit-hint").textContent = `Saved to ${state.saved_to}.`;
+  } catch (err) {
+    $("edit-hint").textContent = `Could not save: ${err.message}`;
+  }
 });
 
 function showError(message, excerpt) {
