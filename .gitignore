@@ -2,7 +2,6 @@
 __pycache__/
 *.pyc
 .venv/
-output/*
 email_runs/*
 !output/.gitkeep
 !email_runs/.gitkeep

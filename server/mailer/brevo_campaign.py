@@ -16,6 +16,7 @@ proof that the recipient's mailbox accepted/delivered the message.
 from __future__ import annotations
 
 import os
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -27,6 +28,7 @@ BATCH_SIZE = 150
 EVENT_PAGE_SIZE = 5000
 DEFAULT_SEND_CONFIRM_TIMEOUT_SECONDS = 1800
 DEFAULT_SEND_CONFIRM_POLL_SECONDS = 10
+SHARED_TEMPLATE_LOCK = threading.Lock()
 
 
 class BrevoCampaignError(RuntimeError):
@@ -143,6 +145,41 @@ def update_shared_template(
     if subject:
         payload["subject"] = subject
     _request("PUT", f"/smtp/templates/{template_id}", json=payload)
+
+
+def send_contact_event(
+    contact_id: int, event_name: str, event_properties: dict[str, Any]
+) -> None:
+    _request(
+        "POST",
+        "/events",
+        json={
+            "event_name": event_name,
+            "identifiers": {"contact_id": contact_id},
+            "event_properties": event_properties,
+        },
+    )
+
+
+def update_template_then_send_event(
+    template_id: int,
+    html: str,
+    contact_id: int,
+    recipient_email: str,
+    event_properties: dict[str, Any],
+    delay_seconds: int,
+) -> dict[str, Any]:
+    with SHARED_TEMPLATE_LOCK:
+        update_shared_template(template_id, html)
+        time.sleep(delay_seconds)
+        started_at = datetime.now(timezone.utc)
+        send_contact_event(contact_id, "email_updated", event_properties)
+        return wait_for_send_requests(
+            template_id=template_id,
+            emails=[recipient_email],
+            started_at=started_at,
+            progress=lambda _message: None,
+        )
 
 
 def add_contacts_to_campaign_list(
