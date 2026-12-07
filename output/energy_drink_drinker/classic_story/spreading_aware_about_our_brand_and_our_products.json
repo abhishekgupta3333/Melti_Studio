@@ -1,0 +1,24 @@
+{
+  "segment_id": "energy_drink_drinker",
+  "template_id": "classic_story",
+  "email_purpose": "Spreading aware about our brand and our products.",
+  "ai_values": {
+    "EMAIL_SUBJECT": "Press pause. Meet Mèlti: rich hot chocolate, zero fuss",
+    "PREHEADER_TEXT": "Café-level richness, 34-36% cocoa, in a sachet or a family pack for later.",
+    "EMAIL_HEADLINE": "Wind down, the luxe cocoa way",
+    "STORY_PARAGRAPH_1": "You’re mid-scroll, playlist on, shoulders unclenching. The room dims, screen glows, and the night softens.",
+    "STORY_PARAGRAPH_2": "That’s your cue for Mèlti: richer hot chocolate with 34-36% cocoa. Sachet in, stir, sink back—café-level comfort without the queue.",
+    "STORY_EMPHASIS_LINE": "<i>Little ritual. Big exhale.</i>",
+    "STORY_CLOSING_LINE": "Now hit play and let the cocoa take over.",
+    "MICRO_MOMENT_1": "<i>Late-night edit export</i>",
+    "MICRO_MOMENT_2": "<i>Queue-free café craving</i>",
+    "MICRO_MOMENT_3": "<i>Movie credits roll</i>",
+    "PRODUCT_SECTION_KICKER": "34-36% COCOA",
+    "PRODUCT_NAME": "Mèlti Hot Chocolate",
+    "PACK_SIZE": "20g",
+    "VERIFIED_PRICE": "₹29",
+    "PRODUCT_DESCRIPTION": "Hot chocolate with 34-36% cocoa in a 20g sachet.",
+    "CTA_TEXT": "Add to cart",
+    "SIGN_OFF_LINE": "<i>Make time melt.</i>"
+  }
+}

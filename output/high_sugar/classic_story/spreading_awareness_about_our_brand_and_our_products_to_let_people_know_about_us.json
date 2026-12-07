@@ -1,0 +1,24 @@
+{
+  "segment_id": "high_sugar",
+  "template_id": "classic_story",
+  "email_purpose": "spreading awareness about our brand and our products  to let people know about us.",
+  "ai_values": {
+    "EMAIL_SUBJECT": "Meet Mèlti: hot chocolate for cozy nights",
+    "PREHEADER_TEXT": "Settle in with hot chocolate at home - sachets for one, a pack when you're hosting.",
+    "EMAIL_HEADLINE": "Your couch, your café, your Mèlti",
+    "STORY_PARAGRAPH_1": "Lights dim, playlist on, and the day finally loosens its grip. Steam curls up from your mug as you slip into your evening.",
+    "STORY_PARAGRAPH_2": "Reach for a sachet when it's just you, or the family pack when friends drop by. Make Mèlti your quiet, at-home ritual.",
+    "STORY_EMPHASIS_LINE": "<i>A little pause, poured.</i>",
+    "STORY_CLOSING_LINE": "Settle in, sip slow, and let the evening be yours.",
+    "MICRO_MOMENT_1": "<i>Post-work wind-down</i>",
+    "MICRO_MOMENT_2": "<i>Movie night blanket time</i>",
+    "MICRO_MOMENT_3": "<i>Rainy day window seat</i>",
+    "PRODUCT_SECTION_KICKER": "MEET MÈLTI",
+    "PRODUCT_NAME": "Mèlti Hot Chocolate",
+    "PACK_SIZE": "20 g sachet",
+    "VERIFIED_PRICE": "₹29",
+    "PRODUCT_DESCRIPTION": "Hot chocolate with 34-36% cocoa, in a 20 g sachet. MRP ₹29.",
+    "CTA_TEXT": "Try it now",
+    "SIGN_OFF_LINE": "<i>Stay cozy, stay Mèlti.</i>"
+  }
+}
