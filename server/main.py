@@ -13,17 +13,21 @@ Shared
   POST /api/brevo/webhook                     update shared template for a contact's segment
 
 Template Mailer
-  GET  /api/mailer/templates
+  GET  /api/mailer/templates                  grouped by templates/<Group>/<Subgroup>/<id>/
   GET  /api/mailer/templates/{id}/preview
-  GET  /api/mailer/segments
+  GET  /api/mailer/segments                   reads segments_docs/segments.json
   POST /api/mailer/generate                   → {job_id}
+  POST /api/mailer/save                       {saved_to, html} → persist an in-browser edit to a generated file
 
 Segment Builder
   GET  /api/segment-builder/meta
-  POST /api/segment-builder/upload            multipart "file" → dataset + filter schema
+  POST /api/segment-builder/upload            multipart "file" → dataset + filter schema (includes "email" column)
   POST /api/segment-builder/preview           {dataset_id, filters}
   POST /api/segment-builder/brief             {dataset_id, filters, segment_name, ...} → brief_id + payload
   POST /api/segment-builder/send              {brief_id} → {job_id}
+                                               job result: generates the segment's `info` with Azure OpenAI,
+                                               saves {name, info} to segments_docs/segments.json, and imports
+                                               the filtered respondents into Brevo as a new list.
 """
 from __future__ import annotations
 
@@ -49,12 +53,13 @@ from . import jobs
 from .config import load_config
 from .mailer.api_client import PlaceholdersMissingError
 from .mailer import brevo_campaign
+from .mailer import brevo_contacts
 from .mailer.runner import generate as generate_filled_email
 from .mailer.segments_registry import SegmentRegistry
 from .mailer.template_filler import fill_html, preview_values
 from .mailer.templates_registry import TemplateRegistry
+from .segment_builder import azure_client
 from .segment_builder import core as sc
-from .segment_builder import workflow as seg_workflow
 
 cfg = load_config()
 templates = TemplateRegistry(cfg.mailer.templates_dir)
@@ -203,6 +208,30 @@ async def mailer_generate(request: Request) -> JSONResponse:
 
     jobs.run_in_thread(job_id, _work, _on_error)
     return JSONResponse({"job_id": job_id})
+
+
+async def mailer_save_edit(request: Request) -> JSONResponse:
+    """Persist in-browser edits to a previously generated email: overwrites the
+    HTML file at `saved_to` (as returned by /api/mailer/generate) with the
+    edited HTML from the preview. `saved_to` must point inside the configured
+    output directory — this is checked before anything is written."""
+    body = await _json(request)
+    saved_to = str(body.get("saved_to") or "").strip()
+    html = body.get("html")
+    if not saved_to or not isinstance(html, str) or not html.strip():
+        raise _bad("saved_to and non-empty html are required.")
+
+    output_root = cfg.mailer.output_dir.resolve()
+    candidate = (cfg.mailer.output_dir.parent / saved_to).resolve()
+    try:
+        candidate.relative_to(output_root)
+    except ValueError:
+        raise _bad("Invalid file path.", 400) from None
+    if candidate.suffix.lower() != ".html" or not candidate.is_file():
+        raise _bad("That generated file no longer exists. Generate the email again.", 404)
+
+    candidate.write_text(html, encoding="utf-8")
+    return JSONResponse({"ok": True, "saved_to": saved_to})
 
 
 # ═════════════════════════ Brevo Campaign ═════════════════════════
@@ -588,11 +617,19 @@ async def seg_brief(request: Request) -> JSONResponse:
         "individual_respondent": resp_id,
     }
     brief_id = uuid.uuid4().hex
-    _remember(_briefs, brief_id, {"payload": payload, "audit": audit}, cap=20)
+    _remember(_briefs, brief_id, {
+        "payload": payload, "audit": audit,
+        "dataset_id": body.get("dataset_id"), "filters": filters, "segment_name": name,
+        "agent_id": agent_id, "custom_instructions": body.get("custom_instructions"),
+    }, cap=20)
     return JSONResponse({"brief_id": brief_id, "payload": payload, "audit": audit})
 
 
 async def seg_send(request: Request) -> JSONResponse:
+    """Generate this segment's `info` text with Azure OpenAI, save {name, info}
+    into segments_docs/segments.json, then push the filtered respondent list to
+    Brevo as a new list named after the segment (first_name=respondent_id,
+    last_name=segment name, email=email column)."""
     body = await _json(request)
     with _lock:
         stored = _briefs.get(body.get("brief_id"))
@@ -603,6 +640,12 @@ async def seg_send(request: Request) -> JSONResponse:
         raise _bad(f"Segment Builder is not configured. Missing in .env: {', '.join(missing)}")
 
     payload = stored["payload"]
+    segment_name = stored["segment_name"]
+    agent_id = stored["agent_id"]
+    custom_instructions = stored.get("custom_instructions")
+    ds = _dataset(stored["dataset_id"])
+    filters = stored["filters"]
+
     job_id = jobs.create("segment_builder")
 
     def _progress(msg: str) -> None:
@@ -610,7 +653,33 @@ async def seg_send(request: Request) -> JSONResponse:
         jobs.append_to(job_id, "progress", msg)
 
     def _work() -> dict[str, Any]:
-        return {"result": seg_workflow.run_email_job(cfg.segments, payload, on_progress=_progress)}
+        _progress("Writing the segment profile with Azure OpenAI…")
+        info = azure_client.generate_segment_info(
+            payload, agent_id=agent_id, custom_instructions=custom_instructions,
+            stub_mode=cfg.segments.stub_mode,
+        )
+
+        _progress("Saving the segment to segments_docs/segments.json…")
+        segment = saved_segments.save(segment_name, info)
+
+        _progress("Re-applying the filters to build the Brevo contact list…")
+        seg_df = sc.apply_filters(ds["df"], filters)
+        rows = sc.build_contact_rows(seg_df, segment_name)
+
+        if cfg.segments.stub_mode:
+            _progress("STUB_MODE is on: no contacts were sent to Brevo.")
+            brevo_result: dict[str, Any] = {
+                "process_id": None, "contacts_submitted": len(rows),
+                "list_name": segment_name, "status_code": None, "stub": True,
+            }
+        else:
+            _progress(f"Sending {len(rows)} contacts to Brevo as list '{segment_name}'…")
+            brevo_result = brevo_contacts.import_contacts(rows, segment_name)
+
+        return {"result": {
+            "segment": segment.to_public_dict(),
+            "brevo": brevo_result,
+        }}
 
     jobs.run_in_thread(job_id, _work)
     return JSONResponse({"job_id": job_id})
@@ -629,6 +698,7 @@ routes = [
     Route("/api/mailer/templates/{template_id}/preview", mailer_template_preview),
     Route("/api/mailer/segments", mailer_segments),
     Route("/api/mailer/generate", mailer_generate, methods=["POST"]),
+    Route("/api/mailer/save", mailer_save_edit, methods=["POST"]),
     Route("/api/brevo/lists", brevo_campaign_lists),
     Route("/api/brevo/output-files/{segment_id}", brevo_output_files),
     Route("/api/brevo/webhook", brevo_template_webhook, methods=["POST"]),

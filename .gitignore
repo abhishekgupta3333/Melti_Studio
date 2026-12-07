@@ -5,3 +5,5 @@ __pycache__/
 email_runs/*
 !output/.gitkeep
 !email_runs/.gitkeep
+.env.older
+venv/

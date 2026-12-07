@@ -77,7 +77,7 @@ CATEGORIES = {
     "Internal labels": [
         "personality_primary", "personality_secondary", "personality_description",
     ],
-    "Identifiers": ["respondent_id", "residence_location_text"],
+    "Identifiers": ["respondent_id", "residence_location_text", "email"],
 }
 
 # Medical or health-status fields: filterable, but never sent to the agent.
@@ -88,6 +88,7 @@ SENSITIVE = {
 # Internal labels and free text are not offered as filters.
 NOT_FILTERABLE = {
     "respondent_id", "residence_location_text", "personality_description", "usual_hc_brand_text",
+    "email",
 }
 MULTI_VALUED = {
     "lifestyle_interests", "social_platforms_used", "other_beverages_consumed",
@@ -356,6 +357,33 @@ def preview_table(seg, filters, limit=10):
     cols = [c for c in cols if c in seg.columns]
     rows = json.loads(seg[cols].head(limit).to_json(orient="records", force_ascii=False))
     return cols, rows
+
+
+def build_contact_rows(seg, segment_name):
+    """Rows for the Brevo contacts/import call: first_name/last_name/email.
+
+    `respondent_id` is used as the first name (it is the per-person
+    identifier in the sheet), `segment_name` is written as the last name for
+    every row (so Brevo's LASTNAME attribute carries the segment name), and
+    `email` comes straight from the uploaded sheet. Rows with no email are
+    skipped — Brevo's import needs one per contact.
+    """
+    if "email" not in seg.columns:
+        raise ValueError(
+            "The respondent file has no 'email' column. Add one (see templates/README "
+            "and the respondent file schema) before building the Brevo contact list."
+        )
+    rows = []
+    for _, r in seg.iterrows():
+        email = str(r.get("email") or "").strip()
+        if not email or email.lower() == "nan":
+            continue
+        rows.append({
+            "first_name": str(r.get("respondent_id") or "").strip(),
+            "last_name": segment_name,
+            "email": email,
+        })
+    return rows
 
 
 def segment_warning(n):

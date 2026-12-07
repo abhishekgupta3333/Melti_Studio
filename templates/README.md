@@ -1,16 +1,28 @@
 # Templates
 
-Each template is a folder with two files:
+Templates live **three folders deep**:
 
 ```
-templates/<template_id>/
+templates/<Group>/<Subgroup>/<template_id>/
 ├── template.html     # raw HTML; placeholders are {{TOKEN_NAME}}
 └── meta.json         # describes the template to the system
 ```
 
-To add a new template: drop a folder matching this shape. To remove one:
-delete the folder. The server re-reads the directory on every API call, no
-restart needed.
+- **Group** (A) — the major heading shown on the Template Mailer page, e.g. `Lifestyle Emails`.
+- **Subgroup** (B) — the sub heading under it, e.g. `Narrative Stories`.
+- **template_id** (C) — the template itself, e.g. `classic_story`.
+
+Example included in this repo:
+
+```
+templates/Lifestyle Emails/Narrative Stories/classic_story/
+```
+
+To add a new template: drop a folder matching this three-level shape (reuse
+an existing Group/Subgroup folder name to have it appear under the same
+headings, or make up new ones — the UI reads the folder names directly). To
+remove one: delete the folder. The server re-reads the whole tree on every
+API call, no restart needed.
 
 ## meta.json fields
 
@@ -19,6 +31,7 @@ restart needed.
 | `id` | Must match the folder name. Used in URLs and output paths. |
 | `name` | Shown in the UI. |
 | `description` | One-liner shown under the name. |
+| `group` / `subgroup` | Optional override of the major/sub heading. If omitted, the two parent folder names are used — this is the normal case. |
 | `ai_placeholders` | Tokens the AI fills. These are sent to the workflow. |
 | `person_placeholders` | Tokens filled later (name, city…). Left as-is in the saved file unless a person dict is supplied. |
 | `system_placeholders` | URLs, image refs, etc. Values come from `defaults`. |

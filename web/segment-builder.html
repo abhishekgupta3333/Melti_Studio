@@ -21,14 +21,14 @@
   <main>
     <div class="page-head">
       <h1>Segment Builder</h1>
-      <p>Filter your respondent file into a segment, build an aggregated brief, and send it to the email agent.</p>
+      <p>Filter your respondent file into a segment, build an aggregated brief, then generate the segment's profile with Azure OpenAI and push the matching contacts to Brevo.</p>
     </div>
     <div class="notice warn" id="config-banner" hidden></div>
 
     <!-- 1 Upload -->
     <section class="step" id="step-upload">
       <h2><span class="step-num">1</span> Upload respondent file</h2>
-      <p class="sub">Excel (.xlsx) with a <code>Respondents</code> sheet in the fixed 102-column format. The file stays in server memory and is never sent to the workflow.</p>
+      <p class="sub">Excel (.xlsx) with a <code>Respondents</code> sheet in the fixed column format (now including an <code>email</code> column). The file stays in server memory and is never sent anywhere as-is — only the aggregated brief and, on send, the first_name/last_name/email list leave the server.</p>
       <div id="upload-error" class="error" hidden></div>
       <div id="dropzone" class="dropzone" tabindex="0">
         <strong id="dz-title">Drop the .xlsx here, or click to choose</strong>
@@ -78,10 +78,10 @@
         <label class="field"><span>Segment name</span><input type="text" id="seg-name" placeholder="e.g. Dark cocoa, low-sugar gym-goers" /></label>
         <label class="field"><span>Individual respondent ID <em>(optional)</em></span><input type="text" id="resp-id" placeholder="e.g. GZ-BLR-0007" /></label>
       </div>
-      <label class="field"><span>Which agent writes the email?</span><select id="agent-sel"></select></label>
+      <label class="field"><span>Tone for the segment profile</span><select id="agent-sel"></select></label>
       <label class="field">
-        <span>Custom instructions <em>(optional, used only with the Custom agent)</em></span>
-        <textarea id="custom-text" rows="3" disabled placeholder="e.g. Keep it under 120 words. Open with a question. End with a 10% first-order code."></textarea>
+        <span>Custom instructions <em>(optional, used only with the Custom tone)</em></span>
+        <textarea id="custom-text" rows="3" disabled placeholder="e.g. Emphasise convenience and speed. Avoid any mention of price."></textarea>
         <div class="counter" id="custom-count"></div>
       </label>
       <div class="actions"><button class="btn" id="build-brief" disabled>Build segment brief</button><span class="muted" id="brief-msg"></span></div>
@@ -89,7 +89,7 @@
       <div id="stale-warning" class="notice warn" hidden style="margin-top:12px">Something changed since this brief was built. Rebuild the brief before sending.</div>
       <div id="brief-ready" hidden style="margin-top:14px">
         <div class="notice ok" id="brief-ready-text"></div>
-        <details class="box"><summary>Brief sent to the workflow</summary><pre id="brief-json"></pre></details>
+        <details class="box"><summary>Aggregated brief (sent to Azure OpenAI)</summary><pre id="brief-json"></pre></details>
         <details class="box"><summary>Local audit (not sent)</summary><ul id="audit-list"></ul></details>
         <div class="actions"><button class="btn ghost small" id="dl-brief">Download brief JSON</button></div>
       </div>
@@ -97,17 +97,28 @@
 
     <!-- 4 Send -->
     <section class="step locked" id="step-send">
-      <h2><span class="step-num">4</span> Send to the email workflow</h2>
-      <label class="check"><input type="checkbox" id="confirm" disabled /> I have checked the brief and want to send it now.</label>
-      <div class="actions"><button class="btn" id="send" disabled>Send to workflow</button></div>
+      <h2><span class="step-num">4</span> Generate segment &amp; push to Brevo</h2>
+      <p class="sub">This writes the segment's profile with Azure OpenAI, saves <code>{name, info}</code> into <code>segments_docs/segments.json</code> (so it shows up on the Template Mailer page), then uploads the filtered respondents to Brevo as a new list named after the segment — mapping respondent_id → first name, segment name → last name, and the sheet's <code>email</code> column → email.</p>
+      <label class="check"><input type="checkbox" id="confirm" disabled /> I have checked the brief and want to generate this segment now.</label>
+      <div class="actions"><button class="btn" id="send" disabled>Generate segment &amp; send to Brevo</button></div>
       <div id="send-status" class="status" style="margin-top:12px" hidden></div>
       <ul class="progress-log" id="progress-log" hidden></ul>
       <div id="send-error" class="error" hidden></div>
 
       <div id="result" hidden style="margin-top:16px">
         <div class="notice ok" id="result-text"></div>
-        <div class="email-card email-out" id="email-out"></div>
-        <div class="actions" style="margin-top:12px"><button class="btn ghost small" id="dl-email">Download email (Markdown)</button></div>
+        <div class="email-card" id="segment-out">
+          <h4>Segment info (saved to segments_docs/segments.json)</h4>
+          <p id="segment-info-text"></p>
+        </div>
+        <div class="email-card" id="brevo-out" style="margin-top:12px">
+          <h4>Brevo list</h4>
+          <p id="brevo-result-text"></p>
+        </div>
+        <div class="actions" style="margin-top:12px">
+          <button class="btn ghost small" id="dl-segment">Download segment JSON</button>
+          <a class="btn ghost small" id="goto-mailer" href="/mailer">Use it in Template Mailer →</a>
+        </div>
       </div>
     </section>
   </main>

@@ -1,0 +1,22 @@
+{
+  "energy_drink_drinker": {
+    "info": "Think screen-savvy hustlers who unwind hard: they live online, juggle work and play, and want a treat that keeps up without compromising on taste. They don’t reach for hot chocolate often, but they’ll happily switch on for a chill moment when it’s effortless and feels a little luxe. They value rich, intense chocolate with a silky texture and ingredients that feel considered, in packaging that looks premium without shouting. Write to them with slick, witty one-liners and crisp instructions—clever, a touch playful, never cutesy. Mention grab-and-go formats like single-serve sachets or a ready-to-enjoy option, stash-worthy multipacks, and café-style satisfaction at home in flavors like Brownie Fudge, Hazelnut, or Mocha. Highlight easy add-to-cart and how MELTI elevates movie-night wind-downs and café cravings without the queue. Avoid long prep rituals and price chatter; keep it quick, confident, and taste-forward so they can sip, hit play, and get on with the good part.",
+    "name": "energy_drink_drinker"
+  },
+  "health_watchers": {
+    "info": "Restrained shoppers who avoid indulgence. Few snacks, low impulse buying, low reward-seeking and low indulgence-seeking. Strongly sugar-conscious and willing to pay for premium products. They rarely consume chocolate or hot chocolate on impulse. They care about ingredient quality, lower sugar, mindful portions, and premium quality worth paying for. Tone: calm, informed, understated, quality-first. Do mention quality ingredients, balanced or lower sugar, mindful and intentional enjoyment, premium craft. Don't push impulse buying, urgency or discounts, don't use guilt-free or indulgent hype, and don't make medical or health claims.",
+    "name": "Health Watchers"
+  },
+  "homebodies_price_conscious": {
+    "info": "The largest segment. Almost everyone here rarely travels and rarely goes out on weekends. They are price-sensitive, not premium-seekers, and rarely buy on impulse. They stay at home, plan purchases and compare prices. They care about value for money, small pack sizes, offers and a comfortable time at home. Tone: simple, reassuring, practical, cosy. Do mention affordable price, value, home comfort, and weekends or evenings in. Don't use luxury or premium language, outing or travel imagery, or pressure to buy now.",
+    "name": "Homebodies / Price-Conscious"
+  },
+  "regular_drinkers": {
+    "info": "Regular treat-takers. Their strongest signal is frequent hot chocolate (2.81x the overall rate). They also eat chocolate frequently, go on weekend outings and travel at a medium rate, and are rarely impulsive. Hot chocolate is already part of their routine. They care about consistency, taste, ritual and reliable availability. Tone: warm, familiar, friendly, appreciative of their habit. Do mention everyday and weekend rituals, taste and the next cup, easy repeat purchase, and a bundle or subscription feel. Don't treat them as first-timers, over-explain the category, or use pushy urgency.",
+    "name": "Regular Drinkers"
+  },
+  "social_impulsive_trend_followers": {
+    "info": "Social, spontaneous and trend-driven; the opposite of the Homebodies segment. Frequent weekend outings, frequent travel, high impulse buying, high trend susceptibility and low comfort-seeking. They care about what's new, what friends are talking about, shareable moments and spur-of-the-moment treats. Tone: energetic, bold, trendy, short punchy lines. Do mention new launches, social and shareable moments, on-the-go and outing occasions, and a quick tap-to-buy feel. Don't lean on cosy-at-home or comfort imagery, or slow routine-based messaging.",
+    "name": "Social & Impulsive Trend-Followers"
+  }
+}
