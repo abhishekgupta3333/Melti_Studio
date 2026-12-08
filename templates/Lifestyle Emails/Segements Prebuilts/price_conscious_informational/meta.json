@@ -1,0 +1,110 @@
+{
+  "id": "price_conscious_informational",
+  "name": "Price-Conscious — Informational (The Receipt)",
+  "description": "Story-led informational email for price-conscious segment. Receipt visual style. No offer or deal language.",
+  "segment": "price-conscious",
+  "type": "informational",
+  "style": "The Receipt",
+  "chapter": "THE RECEIPT",
+  "ai_placeholders": [
+    "EMAIL_SUBJECT",
+    "PREHEADER_TEXT",
+    "EMAIL_HEADLINE",
+    "STORY_PARAGRAPH_1",
+    "STORY_PARAGRAPH_2",
+    "STORY_EMPHASIS_LINE",
+    "STORY_CLOSING_LINE",
+    "MICRO_MOMENT_1",
+    "MICRO_MOMENT_2",
+    "MICRO_MOMENT_3",
+    "SCENE_IMAGE_ALT",
+    "CTA_TEXT",
+    "SIGN_OFF_LINE"
+  ],
+  "person_placeholders": [
+    "FIRST_NAME"
+  ],
+  "system_placeholders": [
+    "HERO_IMAGE_URL",
+    "SCENE_IMAGE_URL"
+  ],
+  "placeholder_hints": {
+    "EMAIL_SUBJECT": "40–60 characters. No deal-only words. No urgency.",
+    "PREHEADER_TEXT": "60–90 characters. Complements the subject, does not repeat it.",
+    "EMAIL_HEADLINE": "5–8 words. Warm, cosy. No health claims.",
+    "STORY_PARAGRAPH_1": "2–3 sentences. Set a cosy at-home scene. No health or wellness language.",
+    "STORY_PARAGRAPH_2": "2–3 sentences. Tie the scene to MELTI as a good-value quiet ritual.",
+    "STORY_EMPHASIS_LINE": "Single italic line. Up to 14 words. States value plainly.",
+    "STORY_CLOSING_LINE": "Up to 18 words. Leads into the scene image.",
+    "MICRO_MOMENT_1": "3–6 words. A small, free, cosy moment.",
+    "MICRO_MOMENT_2": "3–6 words. Another small moment.",
+    "MICRO_MOMENT_3": "3–6 words. Third small moment.",
+    "SCENE_IMAGE_ALT": "Descriptive alt text for the scene image, 10–20 words.",
+    "CTA_TEXT": "2–4 words. Action-led. No deal-only words.",
+    "SIGN_OFF_LINE": "Up to 16 words. Italic, warm, echoes good-value theme."
+  },
+  "defaults": {
+    "HERO_IMAGE_URL": "https://melti-website.vercel.app/assets/R1_hero.gif",
+    "SCENE_IMAGE_URL": "https://via.placeholder.com/560x300?text=Scene"
+  },
+  "sample_values": {
+    "EMAIL_SUBJECT": "The receipt for a night in",
+    "PREHEADER_TEXT": "No plans needed. Here's the receipt — all items: ₹0.",
+    "EMAIL_HEADLINE": "Tonight's receipt is a good one.",
+    "STORY_PARAGRAPH_1": "No big plans needed. The café printed the receipt for a night in that feels properly looked after.",
+    "STORY_PARAGRAPH_2": "All items on the receipt: ₹0. Except the Melti — that one is worth every sip.",
+    "STORY_EMPHASIS_LINE": "paisa vasool. every single sip.",
+    "STORY_CLOSING_LINE": "Here's a corner of the evening to steal for yourself.",
+    "MICRO_MOMENT_1": "Kettle on.",
+    "MICRO_MOMENT_2": "Stir slow.",
+    "MICRO_MOMENT_3": "sip. smile.",
+    "SCENE_IMAGE_ALT": "A steaming mug of hot chocolate on a small table beside a rain-streaked window, a ginger cat asleep in an armchair.",
+    "CTA_TEXT": "Keep My Receipt",
+    "SIGN_OFF_LINE": "Keep the receipt. It's a good one.",
+    "FIRST_NAME": "Aarav"
+  },
+  "guardrails_summary": {
+    "never_invent": "prices, discounts, percentages, product attributes, pack sizes, nutrition info, popularity claims",
+    "banned_always": [
+      "healthy",
+      "low sugar",
+      "sugar-free",
+      "guilt-free",
+      "diet",
+      "detox",
+      "weight loss",
+      "immunity",
+      "calories",
+      "premium",
+      "bestseller",
+      "trending",
+      "viral",
+      "hurry",
+      "last chance",
+      "limited time",
+      "selling out",
+      "going fast",
+      "don't miss",
+      "act now",
+      "ends soon"
+    ],
+    "deal_only_words": [
+      "exclusive",
+      "offer",
+      "deal",
+      "discount",
+      "sale"
+    ],
+    "deal_only_rule": "Deal-only words allowed only in DEAL_HEADLINE, DEAL_DETAILS, DEAL_CONDITIONS. Never in EMAIL_SUBJECT, PREHEADER_TEXT or CTA_TEXT.",
+    "segment_extra": {
+      "price-conscious": "State value plainly from approved offer only. Free items must be genuinely free. No health language.",
+      "trend-followers": "No FOMO, urgency, must-have, going fast, viral, trending. The moment is personal, never a popularity claim.",
+      "health-watchers": "Absolutely no health, wellness, mindful, guilt-free, lighter, clean, immunity, detox language in any field including benefit tiles.",
+      "regular-drinkers": "Never say your usual, welcome back, or reference past purchases. Familiar and ritual-led."
+    },
+    "do_not_send_rule": "Promotional and aggressively_promotional templates must not be sent unless DEAL_HEADLINE, DEAL_DETAILS and DEAL_CONDITIONS are filled with human-approved data.",
+    "cta_url_fixed": "https://melti-website.vercel.app/",
+    "privacy_url_fixed": "https://melti-website.vercel.app/privacy",
+    "contact_url_fixed": "https://melti-website.vercel.app/contact"
+  }
+}
