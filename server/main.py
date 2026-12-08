@@ -130,9 +130,9 @@ def _page(name: str):
 
 async def api_status(_request: Request) -> JSONResponse:
     m, s = cfg.mailer, cfg.segments
-    import os
+    campaign_missing = cfg.brevo_campaign.missing()
     return JSONResponse({
-        "brevo_campaign": {"ready": bool(os.getenv("BREVO_API_KEY") and os.getenv("BREVO_SHARED_TEMPLATE_ID")), "shared_template_id": os.getenv("BREVO_SHARED_TEMPLATE_ID", ""), "missing": [name for name, value in (("BREVO_API_KEY", os.getenv("BREVO_API_KEY")), ("BREVO_SHARED_TEMPLATE_ID", os.getenv("BREVO_SHARED_TEMPLATE_ID"))) if not value]},
+        "brevo_campaign": {"ready": not campaign_missing, "missing": campaign_missing},
         "mailer": {"stub": m.stub_mode, "missing": m.missing(), "ready": not m.missing()},
         "segment_builder": {"stub": s.stub_mode, "missing": s.missing(), "ready": not s.missing()},
     })
@@ -242,6 +242,9 @@ async def brevo_campaign_lists(_request: Request) -> JSONResponse:
         lists = await run_in_threadpool(brevo_campaign.list_brevo_lists)
     except brevo_campaign.BrevoCampaignError as exc:
         raise _bad(str(exc), 502) from None
+    if not cfg.brevo_campaign.missing():
+        target_id = str(int(cfg.brevo_campaign.campaign_list_id))
+        lists = [item for item in lists if str(item.get("id")) != target_id]
     return JSONResponse({"lists": [{"id": x.get("id"), "name": x.get("name"), "totalContacts": x.get("totalContacts", 0)} for x in lists]})
 
 
@@ -358,7 +361,7 @@ async def brevo_template_webhook(request: Request) -> JSONResponse:
     segment = matching_segments[0]
 
     try:
-        template_id = int(os.getenv("BREVO_SHARED_TEMPLATE_ID", ""))
+        template_id = int(cfg.brevo_campaign.shared_template_id)
     except ValueError:
         raise _bad("BREVO_SHARED_TEMPLATE_ID must be configured as a whole number.", 503) from None
     if template_id <= 0:
@@ -430,13 +433,14 @@ async def brevo_campaign_start(request: Request) -> JSONResponse:
     selected = body.get("selected_lists")
     if not isinstance(selected, list) or not selected:
         raise _bad("Select at least one Brevo source list.")
-    try:
-        target_id = int(body.get("target_list_id"))
-        template_id = int(body.get("brevo_template_id") or __import__("os").getenv("BREVO_SHARED_TEMPLATE_ID", ""))
-    except (TypeError, ValueError):
-        raise _bad("Choose a valid campaign list and Brevo template ID.") from None
-    if not __import__("os").getenv("BREVO_API_KEY"):
-        raise _bad("BREVO_API_KEY is missing from .env")
+    campaign_missing = cfg.brevo_campaign.missing()
+    if campaign_missing:
+        raise _bad(
+            f"Brevo campaign configuration is incomplete: {', '.join(campaign_missing)}.",
+            503,
+        )
+    target_id = int(cfg.brevo_campaign.campaign_list_id)
+    template_id = int(cfg.brevo_campaign.shared_template_id)
 
     # The user selects an existing generated HTML file. Do not regenerate it.
     output_root = cfg.mailer.output_dir.resolve()

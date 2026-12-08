@@ -31,25 +31,20 @@
   <main>
     <div class="page-head">
       <h1>Prepare a campaign</h1>
-      <p>Select Brevo segment lists. Choose an existing HTML email for each segment. MELTI Studio uploads the selected file to the shared Brevo template, then copies that segment's contacts to the campaign list. Source lists are not changed.</p>
+      <p>Select Brevo source lists and an existing HTML email for each segment. MELTI Studio uploads each selected file to the shared template, then copies those contacts to the configured campaign list. Source lists are not changed.</p>
     </div>
     <section class="step">
-      <h2><span class="step-num">1</span> Campaign destination</h2>
-      <label class="field"><span>Campaign list (target)</span><select id="target-list"><option value="">Loading Brevo lists…</option></select></label>
-      <label class="field"><span>Shared Brevo template ID</span><input id="brevo-template-id" type="number" min="1" placeholder="Enter the Brevo template ID" /></label>
-    </section>
-    <section class="step">
-      <h2><span class="step-num">2</span> Select source segment lists</h2>
+      <h2><span class="step-num">1</span> Select source segment lists</h2>
       <p class="muted">Select one or more Brevo lists to copy from. For each list, choose the matching saved segment and one of its existing HTML files. Contacts stay in their source lists.</p>
       <div id="source-lists" class="campaign-list">Loading lists…</div>
       <button class="btn ghost small" id="refresh-lists" type="button">Refresh Brevo lists</button>
     </section>
     <section class="step">
-      <h2><span class="step-num">3</span> Review and start</h2>
-      <div class="actions"><button class="btn" id="start-campaign" disabled>Start campaign</button><span class="muted" id="start-note">Choose the destination, shared Brevo template, source lists and HTML files.</span></div>
+      <h2><span class="step-num">2</span> Review and start</h2>
+      <div class="actions"><button class="btn" id="start-campaign" disabled>Start campaign</button><span class="muted" id="start-note">Choose source lists and an HTML file for each selected segment.</span></div>
     </section>
     <section class="step" id="run-section" hidden>
-      <h2><span class="step-num">4</span> Campaign progress</h2>
+      <h2><span class="step-num">3</span> Campaign progress</h2>
       <div id="run-status" class="status"></div>
       <div id="run-error" class="error" hidden></div>
       <div id="progress-log" class="progress-log"></div>

@@ -60,7 +60,7 @@ function pollJob(jobId, { onUpdate, every = 3000 } = {}) {
   });
 }
 
-/** Fill the header pill for this page from /api/status. key: "mailer" | "segment_builder". */
+/** Fill the header pill for this page from /api/status. */
 async function showPageStatus(key) {
   const el = $("mode-badge");
   if (!el) return null;

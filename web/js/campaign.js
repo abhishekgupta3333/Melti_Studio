@@ -1,4 +1,4 @@
-const state = { lists: [], segments: [], selected: new Set(), filesBySegment: new Map(), running: false };
+const state = { lists: [], segments: [], selected: new Set(), filesBySegment: new Map(), running: false, ready: false, missing: [] };
 
 async function loadCampaignData() {
   const [listData, segmentData, statusData] = await Promise.all([
@@ -8,23 +8,10 @@ async function loadCampaignData() {
   ]);
   state.lists = listData.lists || [];
   state.segments = segmentData.segments || [];
-  if (!$("brevo-template-id").value && statusData.brevo_campaign?.shared_template_id) {
-    $("brevo-template-id").value = statusData.brevo_campaign.shared_template_id;
-  }
-  renderTargetLists();
+  state.ready = Boolean(statusData.brevo_campaign?.ready);
+  state.missing = statusData.brevo_campaign?.missing || [];
   renderSourceLists();
   validateForm();
-}
-
-function renderTargetLists() {
-  const select = $("target-list");
-  select.innerHTML = '<option value="">Choose campaign destination list</option>';
-  for (const list of state.lists) {
-    const option = document.createElement("option");
-    option.value = list.id;
-    option.textContent = `${list.name} (ID: ${list.id})`;
-    select.appendChild(option);
-  }
 }
 
 function makeSelect(items, valueKey, labelFn, selectedValue) {
@@ -141,18 +128,18 @@ function inferSegment(listName) {
 
 function validateForm() {
   const selected = state.selected.size > 0;
-  const target = $("target-list").value;
-  const templateId = $("brevo-template-id").value.trim();
-  const okay = selected && target && templateId && !state.running &&
+  const okay = state.ready && selected && !state.running &&
     [...document.querySelectorAll(".campaign-row")]
       .filter(row => state.selected.has(Number(row.dataset.listId)))
       .every(row => row._htmlFileSelect && !row._htmlFileSelect.disabled && row._htmlFileSelect.value);
   $("start-campaign").disabled = !okay;
-  $("start-note").textContent = okay ? "Ready to send the selected HTML files to the selected segment lists." : "Choose a destination list, shared Brevo template ID, source lists and one HTML file for each selected segment.";
+  if (!state.ready) {
+    $("start-note").textContent = `Campaign configuration is incomplete in .env${state.missing.length ? `: ${state.missing.join(", ")}` : "."}`;
+  } else {
+    $("start-note").textContent = okay ? "Ready to start the campaign." : "Choose source lists and one HTML file for each selected segment.";
+  }
 }
 
-for (const id of ["target-list", "brevo-template-id"]) $(id).addEventListener("input", validateForm);
-$("target-list").addEventListener("change", validateForm);
 $("refresh-lists").addEventListener("click", async () => {
   $("source-lists").textContent = "Refreshing…";
   try { await loadCampaignData(); } catch (err) { $("source-lists").textContent = err.message; }
@@ -161,7 +148,6 @@ $("refresh-lists").addEventListener("click", async () => {
 $("start-campaign").addEventListener("click", startCampaign);
 
 async function startCampaign() {
-  const targetId = Number($("target-list").value);
   const rows = [...document.querySelectorAll(".campaign-row")];
   const selectedLists = rows.filter(row => state.selected.has(Number(row.dataset.listId))).map(row => {
     const list = state.lists.find(x => Number(x.id) === Number(row.dataset.listId));
@@ -172,11 +158,6 @@ async function startCampaign() {
       html_file: row._htmlFileSelect.value,
     };
   });
-  if (selectedLists.some(x => x.list_id === targetId)) {
-    alert("The campaign destination list cannot also be selected as a source list.");
-    return;
-  }
-
   state.running = true;
   validateForm();
   $("run-section").hidden = false;
@@ -188,8 +169,6 @@ async function startCampaign() {
   try {
     const { job_id } = await postJson("/api/brevo/campaign", {
       selected_lists: selectedLists,
-      target_list_id: targetId,
-      brevo_template_id: Number($("brevo-template-id").value),
     });
     const job = await pollJob(job_id, {
       onUpdate: j => {
@@ -230,7 +209,7 @@ function renderProgress(items) {
 }
 
 (async function boot() {
-  await showPageStatus("mailer");
+  await showPageStatus("brevo_campaign");
   try { await loadCampaignData(); }
   catch (err) {
     $("source-lists").textContent = `Could not load campaign data: ${err.message}`;

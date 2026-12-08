@@ -109,6 +109,31 @@ class SegmentConfig:
         return missing
 
 
+# ───────────────────────── Brevo Campaign ─────────────────────────
+
+
+@dataclass(frozen=True)
+class BrevoCampaignConfig:
+    campaign_list_id: str
+    shared_template_id: str
+
+    def missing(self) -> list[str]:
+        missing = []
+        for name, value in (
+            ("BREVO_CAMPAIGN_LIST_ID", self.campaign_list_id),
+            ("BREVO_SHARED_TEMPLATE_ID", self.shared_template_id),
+        ):
+            try:
+                configured_id = int(value)
+            except ValueError:
+                configured_id = 0
+            if configured_id <= 0:
+                missing.append(name)
+        if not os.getenv("BREVO_API_KEY", "").strip():
+            missing.append("BREVO_API_KEY")
+        return missing
+
+
 # ───────────────────────── Whole app ─────────────────────────
 
 
@@ -116,6 +141,7 @@ class SegmentConfig:
 class Config:
     mailer: MailerConfig
     segments: SegmentConfig
+    brevo_campaign: BrevoCampaignConfig
     server_host: str
     server_port: int
     root: Path
@@ -143,9 +169,15 @@ def load_config() -> Config:
         stub_mode=_bool("SEGMENT_STUB_MODE", default=stub_all),
     )
 
+    brevo_campaign = BrevoCampaignConfig(
+        campaign_list_id=_env("BREVO_CAMPAIGN_LIST_ID"),
+        shared_template_id=_env("BREVO_SHARED_TEMPLATE_ID"),
+    )
+
     return Config(
         mailer=mailer,
         segments=segments,
+        brevo_campaign=brevo_campaign,
         server_host=_env("SERVER_HOST", default="127.0.0.1"),
         server_port=_int("SERVER_PORT", default=8000),
         root=ROOT,
