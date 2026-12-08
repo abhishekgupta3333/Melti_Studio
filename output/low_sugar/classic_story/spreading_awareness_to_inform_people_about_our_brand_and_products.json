@@ -1,0 +1,24 @@
+{
+  "segment_id": "low_sugar",
+  "template_id": "classic_story",
+  "email_purpose": "spreading awareness to inform people about our brand and products",
+  "ai_values": {
+    "EMAIL_SUBJECT": "A richer hot chocolate, sweetness on your terms",
+    "PREHEADER_TEXT": "Meet Melti: high-cocoa hot chocolate you can tune, in 20 g sachets and 200 g packs.",
+    "EMAIL_HEADLINE": "Make your mug a gentle pause",
+    "STORY_PARAGRAPH_1": "Picture a calm minute between episodes, hands around a warm mug. You stir and dial the sweetness your way with a splash more milk or water.",
+    "STORY_PARAGRAPH_2": "With Melti's 34-36% cocoa hot chocolate, flavor leads and sweetness follows. Grab a 20 g sachet for solo sips, or stock a 200 g family pack for movie nights.",
+    "STORY_EMPHASIS_LINE": "<i>Your cup, your calm, your cocoa.</i>",
+    "STORY_CLOSING_LINE": "Find your just-right sip and breathe.",
+    "MICRO_MOMENT_1": "<i>Before the next episode</i>",
+    "MICRO_MOMENT_2": "<i>Late-night wind down</i>",
+    "MICRO_MOMENT_3": "<i>Quiet morning check-in</i>",
+    "PRODUCT_SECTION_KICKER": "HIGH COCOA",
+    "PRODUCT_NAME": "Melti Hot Chocolate",
+    "PACK_SIZE": "20 g sachet",
+    "VERIFIED_PRICE": "₹29",
+    "PRODUCT_DESCRIPTION": "Hot chocolate with 34-36% cocoa. Packs: 20 g sachet (₹29) and 200 g family pack (₹249).",
+    "CTA_TEXT": "Explore Melti",
+    "SIGN_OFF_LINE": "<i>Sip slow, stay present.</i>"
+  }
+}
