@@ -1,0 +1,20 @@
+{
+  "segment_id": "social_impulsive_trend_followers",
+  "template_id": "regular_informational",
+  "email_purpose": "Ready to rock and roll with hot chocolate in a house party",
+  "ai_values": {
+    "EMAIL_SUBJECT": "Your house party just found its hot chocolate hero",
+    "PREHEADER_TEXT": "Turn up the party with rich, high-vibe hot chocolate. Quick to make, built to share.",
+    "EMAIL_HEADLINE": "Bring the heat to your house party",
+    "STORY_PARAGRAPH_1": "Lights low, music high, friends pouring in. You handle the vibe, we bring the rich hot chocolate energy. Zero fuss, big cheers.",
+    "STORY_PARAGRAPH_2": "New crowd-pleaser, same high-energy cocoa vibe. Mix, pour, pass it around - instant hype without slowing the playlist. Tap the button when the crew's en route.",
+    "STORY_EMPHASIS_LINE": "Big taste, zero slowdowns. Built for shareable, last-minute plans.",
+    "STORY_CLOSING_LINE": "Turn any living room into the hotspot. You bring the crowd, we'll bring the hot chocolate.",
+    "MICRO_MOMENT_1": "Pre-game pour, then go",
+    "MICRO_MOMENT_2": "Midnight refills, no drama",
+    "MICRO_MOMENT_3": "Next-story sip, all smiles",
+    "SCENE_IMAGE_ALT": "Friends at a house party raising hot chocolate mugs near the speaker, lights glowing, everyone smiling.",
+    "CTA_TEXT": "Start the pour",
+    "SIGN_OFF_LINE": "<i>Here's to louder nights and richer sips.</i>"
+  }
+}

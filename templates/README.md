@@ -39,6 +39,11 @@ API call, no restart needed.
 | `defaults` | Static values for the system placeholders (and anything you want pre-set). |
 | `sample_values` | Used by the preview modal and by STUB_MODE. |
 
+`FIRST_NAME` is an internal person placeholder. Before a template is uploaded,
+the campaign sender converts it to Brevo's `contact.FIRSTNAME` attribute and
+uses "there" when that attribute is empty. Do not write template-engine
+conditionals such as Jinja `{% if %}` around this placeholder.
+
 On load, the registry prints a warning if a token in `template.html` isn't
 declared in any of the three placeholder lists (or vice versa). Keep the
 three lists in sync with the file and you'll avoid the "HTML looks empty"

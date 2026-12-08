@@ -1,0 +1,20 @@
+{
+  "segment_id": "health_watchers",
+  "template_id": "health_informational",
+  "email_purpose": "Awareness on the new Melti sachet being launched",
+  "ai_values": {
+    "EMAIL_SUBJECT": "Meet Melti’s 20g sachet—rich cocoa, mindful portion",
+    "PREHEADER_TEXT": "A measured cup of comfort: 34–36% cocoa hot chocolate in a convenient 20g sachet.",
+    "EMAIL_HEADLINE": "Hot chocolate, made more mindful",
+    "STORY_PARAGRAPH_1": "It’s a quiet evening at home. You warm a cup and enjoy a smooth, rich cocoa profile, measured and comforting. A single 20g sachet keeps the moment simple and intentional.",
+    "STORY_PARAGRAPH_2": "We’re introducing Melti’s new 20g sachet—crafted to deliver our 34–36% cocoa recipe in a convenient, mindful portion. Designed for those who value quality and clarity, it fits neatly into your routine without excess.",
+    "STORY_EMPHASIS_LINE": "High-cocoa clarity, in a simple 20g single-serve",
+    "STORY_CLOSING_LINE": "Start with one thoughtful cup—our 20g sachet brings rich cocoa, measured and easy to enjoy",
+    "MICRO_MOMENT_1": "Quiet evening wind-down",
+    "MICRO_MOMENT_2": "Post-dinner mindful treat",
+    "MICRO_MOMENT_3": "Focus-time study break",
+    "SCENE_IMAGE_ALT": "Steam rising from a minimal cup of hot chocolate on a calm, tidy table",
+    "CTA_TEXT": "Explore the sachet",
+    "SIGN_OFF_LINE": "<i>With care, from Melti</i>"
+  }
+}

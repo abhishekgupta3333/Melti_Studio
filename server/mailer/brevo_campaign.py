@@ -16,6 +16,7 @@ proof that the recipient's mailbox accepted/delivered the message.
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -29,6 +30,15 @@ EVENT_PAGE_SIZE = 5000
 DEFAULT_SEND_CONFIRM_TIMEOUT_SECONDS = 1800
 DEFAULT_SEND_CONFIRM_POLL_SECONDS = 10
 SHARED_TEMPLATE_LOCK = threading.Lock()
+_BREVO_FIRST_NAME = "{{ contact.FIRSTNAME | default:'there' }}"
+_FIRST_NAME_GREETING_RE = re.compile(
+    r"\{%[-]?\s*if\s+FIRST_?NAME\s*[-]?%\}\s*"
+    r"Hi\s*\{\{\s*FIRST_?NAME\s*\}\}\s*,\s*"
+    r"\{%[-]?\s*else\s*[-]?%\}\s*Hello\s*,\s*"
+    r"\{%[-]?\s*endif\s*[-]?%\}",
+    re.IGNORECASE,
+)
+_FIRST_NAME_PLACEHOLDER_RE = re.compile(r"\{\{\s*FIRST_?NAME\s*\}\}", re.IGNORECASE)
 
 
 class BrevoCampaignError(RuntimeError):
@@ -141,10 +151,16 @@ def _emails_from_contacts(contacts: list[dict[str, Any]]) -> list[str]:
 def update_shared_template(
     template_id: int, html: str, subject: str | None = None
 ) -> None:
-    payload: dict[str, Any] = {"htmlContent": html}
+    payload: dict[str, Any] = {"htmlContent": prepare_html_for_brevo(html)}
     if subject:
         payload["subject"] = subject
     _request("PUT", f"/smtp/templates/{template_id}", json=payload)
+
+
+def prepare_html_for_brevo(html: str) -> str:
+    """Translate the internal first-name placeholder into Brevo contact syntax."""
+    html = _FIRST_NAME_GREETING_RE.sub(f"Hi {_BREVO_FIRST_NAME},", html)
+    return _FIRST_NAME_PLACEHOLDER_RE.sub(_BREVO_FIRST_NAME, html)
 
 
 def send_contact_event(

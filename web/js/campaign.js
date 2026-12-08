@@ -1,5 +1,5 @@
 const CACHE_KEY = "melti-campaign-data";
-const state = { lists: [], segments: [], selected: new Set(), filesBySegment: new Map(), running: false, ready: false, missing: [] };
+const state = { lists: [], segments: [], selected: new Set(), running: false, ready: false, missing: [] };
 
 function readCampaignCache() {
   try {
@@ -47,12 +47,18 @@ function normalizeFolderName(value) {
 }
 
 function matchOutputSegment(listName) {
+  const exactId = String(listName).trim().toLowerCase();
+  const idMatches = state.segments.filter(segment =>
+    String(segment.id).trim().toLowerCase() === exactId
+  );
+  if (idMatches.length === 1) return idMatches[0];
+
   const normalizedName = normalizeFolderName(listName);
-  const matches = state.segments.filter(segment =>
+  const matches = new Map(state.segments.filter(segment =>
     normalizeFolderName(segment.id) === normalizedName ||
     normalizeFolderName(segment.name) === normalizedName
-  );
-  return matches.length === 1 ? matches[0] : null;
+  ).map(segment => [segment.id, segment]));
+  return matches.size === 1 ? [...matches.values()][0] : null;
 }
 
 function renderSourceLists() {
@@ -92,7 +98,7 @@ function renderSourceLists() {
       : `No matching output folder. Name this Brevo list to match an output folder.`;
 
     const htmlPreviews = document.createElement("div");
-    htmlPreviews.className = "html-previews";
+    htmlPreviews.className = "html-sections";
     row._selectedHtmlFile = "";
     mapping.append(segmentLabel, htmlPreviews);
 
@@ -155,45 +161,61 @@ async function loadHtmlPreviews(segmentId, container, row) {
   row._previewRequestId = requestId;
   container.textContent = "Loading HTML previews…";
   try {
-    let files = state.filesBySegment.get(segmentId);
-    if (!files) {
-      const data = await fetchJson(`/api/brevo/output-files/${encodeURIComponent(segmentId)}`);
-      files = data.files || data.html_files || [];
-      state.filesBySegment.set(segmentId, files);
-    }
+    const data = await fetchJson(`/api/brevo/output-files/${encodeURIComponent(segmentId)}`);
+    const files = data.files || data.html_files || [];
     if (requestId !== row._previewRequestId) return;
     container.innerHTML = "";
     if (!files.length) {
       container.textContent = "No HTML files found for this segment.";
       return;
     }
+    const sections = new Map();
     for (const file of files) {
-      const card = document.createElement("article");
-      card.className = "html-preview-card";
-      if (row._selectedHtmlFile === file.relative_path) card.classList.add("selected");
-      const choice = document.createElement("button");
-      choice.type = "button";
-      choice.className = "html-preview-choice";
-      choice.textContent = file.name.replace(/\.html$/i, "");
-      choice.addEventListener("click", () => {
-        row._selectedHtmlFile = file.relative_path;
-        container.querySelectorAll(".html-preview-card").forEach(item => item.classList.remove("selected"));
-        card.classList.add("selected");
-        validateForm();
-      });
+      const section = file.section && file.section !== "." ? file.section : "Other";
+      if (!sections.has(section)) sections.set(section, []);
+      sections.get(section).push(file);
+    }
+    for (const [section, sectionFiles] of sections) {
+      const sectionElement = document.createElement("section");
+      sectionElement.className = "html-preview-section";
+      const heading = document.createElement("h4");
+      heading.textContent = section.split(/[\\/]+/).map(part =>
+        part.replace(/[_-]+/g, " ").replace(/\b\w/g, char => char.toUpperCase())
+      ).join(" / ");
+      const previews = document.createElement("div");
+      previews.className = "html-previews";
+      sectionElement.append(heading, previews);
+      container.appendChild(sectionElement);
+      for (const file of sectionFiles) {
+        const card = document.createElement("article");
+        card.className = "html-preview-card";
+        if (row._selectedHtmlFile === file.relative_path) card.classList.add("selected");
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.className = "html-preview-choice";
+        choice.textContent = file.name.replace(/\.html$/i, "");
+        choice.setAttribute("aria-label", `Select ${file.name.replace(/\.html$/i, "")}`);
+        choice.addEventListener("click", () => {
+          row._selectedHtmlFile = file.relative_path;
+          container.querySelectorAll(".html-preview-card").forEach(item => item.classList.remove("selected"));
+          card.classList.add("selected");
+          validateForm();
+        });
 
-      const iframe = document.createElement("iframe");
-      iframe.title = `Preview: ${file.relative_path || file.name}`;
-      iframe.loading = "lazy";
-      iframe.setAttribute("sandbox", "allow-same-origin");
-      iframe.addEventListener("load", () => fitHtmlPreview(iframe));
-      const viewport = document.createElement("div");
-      viewport.className = "html-preview-viewport";
-      const query = new URLSearchParams({ file: file.relative_path });
-      iframe.src = `/api/brevo/output-files/${encodeURIComponent(segmentId)}/preview?${query}`;
-      viewport.appendChild(iframe);
-      card.append(choice, viewport);
-      container.appendChild(card);
+        const iframe = document.createElement("iframe");
+        iframe.title = `Preview: ${file.relative_path || file.name}`;
+        iframe.loading = "lazy";
+        iframe.setAttribute("sandbox", "allow-same-origin");
+        iframe.addEventListener("load", () => fitHtmlPreview(iframe));
+        const viewport = document.createElement("div");
+        viewport.className = "html-preview-viewport";
+        const query = new URLSearchParams({ file: file.relative_path });
+        iframe.src = `/api/brevo/output-files/${encodeURIComponent(segmentId)}/preview?${query}`;
+        viewport.appendChild(iframe);
+        viewport.appendChild(choice);
+        card.appendChild(viewport);
+        previews.appendChild(card);
+      }
     }
   } catch (err) {
     if (requestId === row._previewRequestId) {

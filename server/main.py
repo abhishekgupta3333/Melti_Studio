@@ -256,13 +256,16 @@ def _segment_output_dirs(segment_id: str) -> tuple[Path, list[Path]]:
         segment = None
 
     output_root = cfg.mailer.output_dir.resolve()
-    names = {segment_id.casefold()}
+    names = {_normalize_output_folder_name(segment_id)}
     if segment:
-        names.add(segment.name.casefold())
+        names.add(_normalize_output_folder_name(segment.name))
     segment_dirs = []
     if output_root.is_dir():
         for candidate in output_root.iterdir():
-            if not candidate.is_dir() or candidate.name.casefold() not in names:
+            if (
+                not candidate.is_dir()
+                or _normalize_output_folder_name(candidate.name) not in names
+            ):
                 continue
             resolved_dir = candidate.resolve()
             try:
@@ -273,6 +276,10 @@ def _segment_output_dirs(segment_id: str) -> tuple[Path, list[Path]]:
     if segment is None and not segment_dirs:
         raise _bad(f"Unknown segment or output folder: {segment_id}", 404)
     return output_root, segment_dirs
+
+
+def _normalize_output_folder_name(value: str) -> str:
+    return "".join(character for character in value.casefold() if character.isalnum())
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -299,6 +306,7 @@ async def brevo_output_files(request: Request) -> JSONResponse:
             seen.add(resolved_path)
             files.append({
                 "name": path.name,
+                "section": path.parent.relative_to(segment_dir).as_posix(),
                 "relative_path": path.relative_to(output_root).as_posix(),
             })
     files.sort(key=lambda item: item["relative_path"].casefold())
@@ -329,18 +337,31 @@ async def brevo_output_segments(_request: Request) -> JSONResponse:
     segments = []
     matched_folders = set()
     for segment in saved_segments.list():
-        aliases = {segment.id.casefold(), segment.name.casefold()}
-        matches = [folder for folder in output_folders if folder.name.casefold() in aliases]
+        aliases = {
+            _normalize_output_folder_name(segment.id),
+            _normalize_output_folder_name(segment.name),
+        }
+        matches = [
+            folder
+            for folder in output_folders
+            if _normalize_output_folder_name(folder.name) in aliases
+        ]
         if matches:
             segments.append(segment.to_public_dict())
-            matched_folders.update(folder.name.casefold() for folder in matches)
+            matched_folders.update(_normalize_output_folder_name(folder.name) for folder in matches)
+
+    orphan_folders = {}
     for folder in output_folders:
-        if folder.name.casefold() not in matched_folders:
-            segments.append({
-                "id": folder.name,
-                "name": folder.name.replace("_", " ").replace("-", " ").title(),
-                "info": "",
-            })
+        folder_key = _normalize_output_folder_name(folder.name)
+        if folder_key not in matched_folders:
+            orphan_folders.setdefault(folder_key, []).append(folder)
+    for folders in orphan_folders.values():
+        folder = folders[0]
+        segments.append({
+            "id": folder.name,
+            "name": folder.name.replace("_", " ").replace("-", " ").title(),
+            "info": "",
+        })
     return JSONResponse({"segments": segments})
 
 

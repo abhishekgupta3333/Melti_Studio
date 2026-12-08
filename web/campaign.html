@@ -14,17 +14,20 @@
     .mapping-grid label { display:grid; gap:5px; font-size:.9rem; }
     .mapping-grid select, .field input { width:100%; padding:10px; border:1px solid var(--line,#ccc); border-radius:8px; background:white; }
     .matched-segment { font-size:.92rem; color:var(--muted,#666); }
-    .html-previews { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr)); gap:12px; }
-    .html-preview-card { min-width:0; overflow:hidden; border:1px solid var(--line,#ddd); border-radius:10px; background:white; }
+    .html-sections { display:grid; gap:16px; }
+    .html-preview-section { display:grid; gap:8px; }
+    .html-preview-section h4 { margin:0; font-size:1rem; }
+    .html-previews { display:flex; flex-wrap:wrap; gap:12px; }
+    .html-preview-card { flex:0 1 240px; max-width:100%; min-width:0; overflow:hidden; border:1px solid var(--line,#ddd); border-radius:10px; background:white; }
     .html-preview-card.selected { border-color:var(--accent,#9c6533); box-shadow:0 0 0 2px rgba(156,101,51,.2); }
-    .html-preview-choice { display:block; width:100%; padding:10px; border:0; background:transparent; color:inherit; text-align:left; font:inherit; font-size:.9rem; overflow-wrap:anywhere; cursor:pointer; }
-    .html-preview-card.selected .html-preview-choice { background:#f5f1eb; font-weight:600; }
-    .html-preview-viewport { position:relative; height:360px; overflow:hidden; border-top:1px solid var(--line,#ddd); background:white; }
-    .html-preview-card iframe { position:absolute; top:0; left:0; width:600px; height:360px; border:0; background:white; transform-origin:top left; visibility:hidden; }
+    .html-preview-choice { position:absolute; z-index:2; right:0; bottom:0; left:0; width:100%; padding:10px; border:0; background:rgba(255,255,255,.94); color:inherit; text-align:left; font:inherit; font-size:.9rem; overflow-wrap:anywhere; cursor:pointer; opacity:0; pointer-events:none; transform:translateY(100%); transition:opacity .15s ease, transform .15s ease; }
+    .html-preview-card:hover .html-preview-choice, .html-preview-card:focus-within .html-preview-choice { opacity:1; pointer-events:auto; transform:translateY(0); }
+    .html-preview-card.selected .html-preview-choice { font-weight:600; }
+    .html-preview-viewport { position:relative; height:480px; overflow:hidden; border-top:1px solid var(--line,#ddd); background:white; }
+    .html-preview-card iframe { position:absolute; top:0; left:0; width:600px; height:480px; border:0; background:white; transform-origin:top left; visibility:hidden; }
     .progress-log { display:grid; gap:8px; margin-top:12px; }
     .progress-item { padding:10px 12px; border-radius:8px; background:#f5f1eb; font-size:.92rem; }
     .status-success { color:#236b42; } .status-failed { color:#a33232; }
-    @media(max-width:650px){.html-previews{grid-template-columns:minmax(0,1fr)}}
   </style>
 </head>
 <body>
