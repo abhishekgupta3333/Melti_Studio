@@ -1,42 +1,69 @@
+const CACHE_KEY = "melti-campaign-data";
 const state = { lists: [], segments: [], selected: new Set(), filesBySegment: new Map(), running: false, ready: false, missing: [] };
 
+function readCampaignCache() {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+    if (!cached || !Array.isArray(cached.lists) || !Array.isArray(cached.segments)) return null;
+    return cached;
+  } catch (err) {
+    console.warn("Could not read cached campaign data:", err);
+    return null;
+  }
+}
+
+function writeCampaignCache() {
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+      lists: state.lists,
+      segments: state.segments,
+      ready: state.ready,
+      missing: state.missing,
+    }));
+  } catch (err) {
+    console.warn("Could not cache campaign data:", err);
+  }
+}
+
 async function loadCampaignData() {
+  $("list-refresh-status").textContent = state.lists.length ? "Updating lists…" : "";
   const [listData, segmentData, statusData] = await Promise.all([
     fetchJson("/api/brevo/lists"),
-    fetchJson("/api/mailer/segments"),
+    fetchJson("/api/brevo/output-segments"),
     fetchJson("/api/status"),
   ]);
   state.lists = listData.lists || [];
   state.segments = segmentData.segments || [];
   state.ready = Boolean(statusData.brevo_campaign?.ready);
   state.missing = statusData.brevo_campaign?.missing || [];
+  writeCampaignCache();
   renderSourceLists();
   validateForm();
+  $("list-refresh-status").textContent = "";
 }
 
-function makeSelect(items, valueKey, labelFn, selectedValue) {
-  const select = document.createElement("select");
-  for (const item of items) {
-    const option = document.createElement("option");
-    option.value = item[valueKey];
-    option.textContent = labelFn(item);
-    if (String(item[valueKey]) === String(selectedValue)) option.selected = true;
-    select.appendChild(option);
-  }
-  return select;
+function normalizeFolderName(value) {
+  return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function matchOutputSegment(listName) {
+  const normalizedName = normalizeFolderName(listName);
+  const matches = state.segments.filter(segment =>
+    normalizeFolderName(segment.id) === normalizedName ||
+    normalizeFolderName(segment.name) === normalizedName
+  );
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function renderSourceLists() {
   const root = $("source-lists");
   root.innerHTML = "";
   if (!state.lists.length) { root.textContent = "No Brevo lists found."; return; }
-  if (!state.segments.length) {
-    root.textContent = "Add at least one saved segment before preparing a campaign.";
-    return;
-  }
   for (const list of state.lists) {
     const row = document.createElement("div");
     row.className = "campaign-row";
+    const matchedSegment = matchOutputSegment(list.name);
+    row._segmentId = matchedSegment?.id || "";
     const top = document.createElement("div");
     top.className = "campaign-row-top";
     const checkbox = document.createElement("input");
@@ -46,6 +73,7 @@ function renderSourceLists() {
       if (checkbox.checked) state.selected.add(Number(list.id));
       else state.selected.delete(Number(list.id));
       mapping.hidden = !checkbox.checked;
+      if (checkbox.checked) loadPreviews();
       validateForm();
     });
     const title = document.createElement("strong");
@@ -57,36 +85,75 @@ function renderSourceLists() {
     mapping.className = "mapping-grid";
     mapping.hidden = !checkbox.checked;
 
-    const segmentLabel = document.createElement("label");
-    segmentLabel.textContent = "Saved segment";
-    const segmentSelect = makeSelect(state.segments, "id", s => s.name, inferSegment(list.name));
-    segmentLabel.appendChild(segmentSelect);
+    const segmentLabel = document.createElement("div");
+    segmentLabel.className = "matched-segment";
+    segmentLabel.textContent = matchedSegment
+      ? `Matched output folder: ${matchedSegment.name}`
+      : `No matching output folder. Name this Brevo list to match an output folder.`;
 
-    const htmlLabel = document.createElement("label");
-    htmlLabel.textContent = "Local HTML file";
-    const htmlSelect = document.createElement("select");
-    htmlSelect.innerHTML = '<option value="">Loading HTML files…</option>';
-    htmlSelect.disabled = true;
-    htmlLabel.appendChild(htmlSelect);
-    mapping.append(segmentLabel, htmlLabel);
+    const htmlPreviews = document.createElement("div");
+    htmlPreviews.className = "html-previews";
+    row._selectedHtmlFile = "";
+    mapping.append(segmentLabel, htmlPreviews);
 
-    const loadFiles = async () => {
-      await loadHtmlFiles(segmentSelect.value, htmlSelect);
+    const loadPreviews = async () => {
+      row._selectedHtmlFile = "";
+      if (!row._segmentId) {
+        htmlPreviews.textContent = "No matching output folder found for this Brevo list.";
+      } else {
+        await loadHtmlPreviews(row._segmentId, htmlPreviews, row);
+      }
       validateForm();
     };
-    segmentSelect.addEventListener("change", loadFiles);
-    loadFiles();
     row.appendChild(mapping);
     row.dataset.listId = list.id;
-    row._segmentSelect = segmentSelect;
-    row._htmlFileSelect = htmlSelect;
     root.appendChild(row);
+    if (checkbox.checked) loadPreviews();
   }
 }
 
-async function loadHtmlFiles(segmentId, select) {
-  select.disabled = true;
-  select.innerHTML = '<option value="">Loading HTML files…</option>';
+function fitHtmlPreview(iframe) {
+  const previewDocument = iframe.contentDocument;
+  const viewport = iframe.parentElement;
+  if (!previewDocument || !viewport || !previewDocument.documentElement || !previewDocument.body) return;
+  const contentWidth = Math.max(
+    previewDocument.documentElement.scrollWidth,
+    previewDocument.body.scrollWidth,
+    1,
+  );
+  const styleTarget = previewDocument.head || previewDocument.documentElement;
+  if (styleTarget && !previewDocument.getElementById("melti-preview-scrollbar-style")) {
+    const style = previewDocument.createElement("style");
+    style.id = "melti-preview-scrollbar-style";
+    style.textContent = `
+      html, body {
+        overflow-x: hidden !important;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+      }
+      html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+    `;
+    styleTarget.appendChild(style);
+  }
+  const scale = Math.min(1, viewport.clientWidth / contentWidth);
+  iframe.style.width = `${contentWidth}px`;
+  iframe.style.height = `${viewport.clientHeight / scale}px`;
+  iframe.style.transform = `scale(${scale})`;
+  iframe.style.visibility = "visible";
+}
+
+window.addEventListener("resize", () => {
+  document.querySelectorAll(".html-preview-card iframe").forEach(fitHtmlPreview);
+});
+
+async function loadHtmlPreviews(segmentId, container, row) {
+  const requestId = (row._previewRequestId || 0) + 1;
+  row._previewRequestId = requestId;
+  container.textContent = "Loading HTML previews…";
   try {
     let files = state.filesBySegment.get(segmentId);
     if (!files) {
@@ -94,36 +161,45 @@ async function loadHtmlFiles(segmentId, select) {
       files = data.files || data.html_files || [];
       state.filesBySegment.set(segmentId, files);
     }
-    select.innerHTML = "";
+    if (requestId !== row._previewRequestId) return;
+    container.innerHTML = "";
     if (!files.length) {
-      select.innerHTML = '<option value="">No HTML files found for this segment</option>';
-      select.disabled = true;
+      container.textContent = "No HTML files found for this segment.";
       return;
     }
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Choose an HTML file";
-    select.appendChild(placeholder);
     for (const file of files) {
-      const option = document.createElement("option");
-      option.value = file.relative_path;
-      option.textContent = file.relative_path || file.name;
-      select.appendChild(option);
-    }
-    select.disabled = false;
-  } catch (err) {
-    select.innerHTML = `<option value="">Could not load HTML files: ${err.message}</option>`;
-    select.disabled = true;
-  }
-}
+      const card = document.createElement("article");
+      card.className = "html-preview-card";
+      if (row._selectedHtmlFile === file.relative_path) card.classList.add("selected");
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "html-preview-choice";
+      choice.textContent = file.name.replace(/\.html$/i, "");
+      choice.addEventListener("click", () => {
+        row._selectedHtmlFile = file.relative_path;
+        container.querySelectorAll(".html-preview-card").forEach(item => item.classList.remove("selected"));
+        card.classList.add("selected");
+        validateForm();
+      });
 
-function inferSegment(listName) {
-  const normalized = String(listName).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const found = state.segments.find(s => {
-    const name = s.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    return normalized === name || normalized.includes(name) || name.includes(normalized);
-  });
-  return found ? found.id : state.segments[0]?.id;
+      const iframe = document.createElement("iframe");
+      iframe.title = `Preview: ${file.relative_path || file.name}`;
+      iframe.loading = "lazy";
+      iframe.setAttribute("sandbox", "allow-same-origin");
+      iframe.addEventListener("load", () => fitHtmlPreview(iframe));
+      const viewport = document.createElement("div");
+      viewport.className = "html-preview-viewport";
+      const query = new URLSearchParams({ file: file.relative_path });
+      iframe.src = `/api/brevo/output-files/${encodeURIComponent(segmentId)}/preview?${query}`;
+      viewport.appendChild(iframe);
+      card.append(choice, viewport);
+      container.appendChild(card);
+    }
+  } catch (err) {
+    if (requestId === row._previewRequestId) {
+      container.textContent = `Could not load HTML previews: ${err.message}`;
+    }
+  }
 }
 
 function validateForm() {
@@ -131,18 +207,21 @@ function validateForm() {
   const okay = state.ready && selected && !state.running &&
     [...document.querySelectorAll(".campaign-row")]
       .filter(row => state.selected.has(Number(row.dataset.listId)))
-      .every(row => row._htmlFileSelect && !row._htmlFileSelect.disabled && row._htmlFileSelect.value);
+      .every(row => row._segmentId && row._selectedHtmlFile);
   $("start-campaign").disabled = !okay;
   if (!state.ready) {
     $("start-note").textContent = `Campaign configuration is incomplete in .env${state.missing.length ? `: ${state.missing.join(", ")}` : "."}`;
   } else {
-    $("start-note").textContent = okay ? "Ready to start the campaign." : "Choose source lists and one HTML file for each selected segment.";
+    $("start-note").textContent = okay ? "Ready to start the campaign." : "Choose source lists with matching output folders and one HTML file for each.";
   }
 }
 
 $("refresh-lists").addEventListener("click", async () => {
-  $("source-lists").textContent = "Refreshing…";
-  try { await loadCampaignData(); } catch (err) { $("source-lists").textContent = err.message; }
+  try {
+    await loadCampaignData();
+  } catch (err) {
+    showLoadError(err);
+  }
 });
 
 $("start-campaign").addEventListener("click", startCampaign);
@@ -154,8 +233,8 @@ async function startCampaign() {
     return {
       list_id: Number(row.dataset.listId),
       list_name: list?.name || String(row.dataset.listId),
-      segment_id: row._segmentSelect.value,
-      html_file: row._htmlFileSelect.value,
+      segment_id: row._segmentId,
+      html_file: row._selectedHtmlFile,
     };
   });
   state.running = true;
@@ -208,10 +287,27 @@ function renderProgress(items) {
   }
 }
 
+function showLoadError(err) {
+  if (state.lists.length) {
+    $("list-refresh-status").textContent = `Could not refresh lists: ${err.message}`;
+  } else {
+    $("source-lists").textContent = `Could not load campaign data: ${err.message}`;
+  }
+}
+
 (async function boot() {
-  await showPageStatus("brevo_campaign");
+  const cached = readCampaignCache();
+  if (cached) {
+    state.lists = cached.lists;
+    state.segments = cached.segments;
+    state.ready = Boolean(cached.ready);
+    state.missing = cached.missing || [];
+    renderSourceLists();
+    validateForm();
+  }
+  showPageStatus("brevo_campaign");
   try { await loadCampaignData(); }
   catch (err) {
-    $("source-lists").textContent = `Could not load campaign data: ${err.message}`;
+    showLoadError(err);
   }
 })();

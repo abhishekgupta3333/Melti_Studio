@@ -248,38 +248,123 @@ async def brevo_campaign_lists(_request: Request) -> JSONResponse:
     return JSONResponse({"lists": [{"id": x.get("id"), "name": x.get("name"), "totalContacts": x.get("totalContacts", 0)} for x in lists]})
 
 
-async def brevo_output_files(request: Request) -> JSONResponse:
-    segment_id = request.path_params["segment_id"]
+def _segment_output_dirs(segment_id: str) -> tuple[Path, list[Path]]:
     saved_segments.reload()
     try:
-        saved_segments.get(segment_id)
+        segment = saved_segments.get(segment_id)
     except KeyError:
-        raise _bad(f"Unknown segment: {segment_id}", 404) from None
+        segment = None
 
     output_root = cfg.mailer.output_dir.resolve()
-    segment_dir = (output_root / segment_id).resolve()
-    if segment_dir == output_root:
-        raise _bad("Invalid segment output directory.", 404)
+    names = {segment_id.casefold()}
+    if segment:
+        names.add(segment.name.casefold())
+    segment_dirs = []
+    if output_root.is_dir():
+        for candidate in output_root.iterdir():
+            if not candidate.is_dir() or candidate.name.casefold() not in names:
+                continue
+            resolved_dir = candidate.resolve()
+            try:
+                resolved_dir.relative_to(output_root)
+            except ValueError:
+                continue
+            segment_dirs.append(resolved_dir)
+    if segment is None and not segment_dirs:
+        raise _bad(f"Unknown segment or output folder: {segment_id}", 404)
+    return output_root, segment_dirs
+
+
+def _is_within(path: Path, parent: Path) -> bool:
     try:
-        segment_dir.relative_to(output_root)
+        path.relative_to(parent)
+        return True
     except ValueError:
-        raise _bad("Invalid segment output directory.", 404) from None
+        return False
+
+
+async def brevo_output_files(request: Request) -> JSONResponse:
+    segment_id = request.path_params["segment_id"]
+    output_root, segment_dirs = _segment_output_dirs(segment_id)
 
     files = []
-    if segment_dir.is_dir():
+    seen = set()
+    for segment_dir in segment_dirs:
         for path in sorted(segment_dir.rglob("*")):
             if path.suffix.lower() != ".html" or not path.is_file():
                 continue
             resolved_path = path.resolve()
-            try:
-                resolved_path.relative_to(segment_dir)
-            except ValueError:
+            if not _is_within(resolved_path, segment_dir) or resolved_path in seen:
                 continue
+            seen.add(resolved_path)
             files.append({
                 "name": path.name,
-                "relative_path": path.relative_to(segment_dir).as_posix(),
+                "relative_path": path.relative_to(output_root).as_posix(),
             })
+    files.sort(key=lambda item: item["relative_path"].casefold())
     return JSONResponse({"files": files})
+
+
+async def brevo_output_segments(_request: Request) -> JSONResponse:
+    saved_segments.reload()
+    output_root = cfg.mailer.output_dir.resolve()
+    output_folders = []
+    if output_root.is_dir():
+        for folder in sorted(output_root.iterdir(), key=lambda item: item.name.casefold()):
+            if not folder.is_dir():
+                continue
+            resolved_folder = folder.resolve()
+            if not _is_within(resolved_folder, output_root):
+                continue
+            has_html = any(
+                path.is_file()
+                and path.suffix.lower() == ".html"
+                and _is_within(path.resolve(), resolved_folder)
+                for path in folder.rglob("*")
+            )
+            if not has_html:
+                continue
+            output_folders.append(folder)
+
+    segments = []
+    matched_folders = set()
+    for segment in saved_segments.list():
+        aliases = {segment.id.casefold(), segment.name.casefold()}
+        matches = [folder for folder in output_folders if folder.name.casefold() in aliases]
+        if matches:
+            segments.append(segment.to_public_dict())
+            matched_folders.update(folder.name.casefold() for folder in matches)
+    for folder in output_folders:
+        if folder.name.casefold() not in matched_folders:
+            segments.append({
+                "id": folder.name,
+                "name": folder.name.replace("_", " ").replace("-", " ").title(),
+                "info": "",
+            })
+    return JSONResponse({"segments": segments})
+
+
+async def brevo_output_preview(request: Request) -> FileResponse:
+    segment_id = request.path_params["segment_id"]
+    output_root, segment_dirs = _segment_output_dirs(segment_id)
+    relative_html = request.query_params.get("file", "").strip()
+    if not relative_html or Path(relative_html).is_absolute():
+        raise _bad("Choose a valid HTML file to preview.")
+    html_path = (output_root / relative_html).resolve()
+    if not _is_within(html_path, output_root) or not any(
+        _is_within(html_path, segment_dir) for segment_dir in segment_dirs
+    ):
+        raise _bad("Invalid HTML file selection.", 404) from None
+    if html_path.suffix.lower() != ".html" or not html_path.is_file():
+        raise _bad("The selected HTML file does not exist.", 404)
+    return FileResponse(
+        str(html_path),
+        headers={
+            "Cache-Control": "no-cache",
+            "Content-Security-Policy": "sandbox allow-same-origin",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 def _read_latest_segment_html(
@@ -443,7 +528,6 @@ async def brevo_campaign_start(request: Request) -> JSONResponse:
     template_id = int(cfg.brevo_campaign.shared_template_id)
 
     # The user selects an existing generated HTML file. Do not regenerate it.
-    output_root = cfg.mailer.output_dir.resolve()
     normalized = []
     seen = set()
     for item in selected:
@@ -454,13 +538,14 @@ async def brevo_campaign_start(request: Request) -> JSONResponse:
             segment_id = str(item.get("segment_id") or "").strip()
             relative_html = str(item.get("html_file") or "").strip()
             list_name = str(item.get("list_name") or list_id)
-            saved_segments.get(segment_id)
+            output_root, segment_dirs = _segment_output_dirs(segment_id)
             if not relative_html or Path(relative_html).is_absolute():
                 raise ValueError("Invalid HTML file selection")
-            segment_dir = (output_root / segment_id).resolve()
-            segment_dir.relative_to(output_root)
-            html_path = (segment_dir / relative_html).resolve()
-            html_path.relative_to(segment_dir)
+            html_path = (output_root / relative_html).resolve()
+            if not _is_within(html_path, output_root) or not any(
+                _is_within(html_path, segment_dir) for segment_dir in segment_dirs
+            ):
+                raise ValueError("Invalid HTML file selection")
             if not html_path.is_file() or html_path.suffix.lower() != ".html":
                 raise ValueError("Selected HTML file does not exist")
         except (TypeError, ValueError, KeyError):
@@ -704,7 +789,9 @@ routes = [
     Route("/api/mailer/generate", mailer_generate, methods=["POST"]),
     Route("/api/mailer/save", mailer_save_edit, methods=["POST"]),
     Route("/api/brevo/lists", brevo_campaign_lists),
+    Route("/api/brevo/output-segments", brevo_output_segments),
     Route("/api/brevo/output-files/{segment_id}", brevo_output_files),
+    Route("/api/brevo/output-files/{segment_id}/preview", brevo_output_preview),
     Route("/api/brevo/webhook", brevo_template_webhook, methods=["POST"]),
     Route("/api/brevo/campaign", brevo_campaign_start, methods=["POST"]),
     Route("/api/segment-builder/meta", seg_meta),

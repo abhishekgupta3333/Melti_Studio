@@ -70,7 +70,7 @@ After "Generate email" finishes, the preview is a live, click-to-edit document (
 
 ## Brevo Campaign Preparation
 
-The `/campaign` page lets you select multiple Brevo source lists and uses the destination campaign list configured in `.env`. For every selected source list, map the corresponding saved segment and an existing HTML email from `output/<segment_id>/`. HTML files are discovered recursively by `GET /api/brevo/output-files/{segment_id}`; if a segment has no output folder or HTML files, its file list is empty. The backend processes selected lists sequentially:
+The `/campaign` page lets you select multiple Brevo source lists and uses the destination campaign list configured in `.env`. Each source list is matched automatically to a segment/output folder by normalized list name, saved segment ID, or display name; no segment dropdown is shown. Folders containing HTML but not registered as saved segments are also eligible matches. `GET /api/brevo/output-files/{segment_id}` discovers HTML files recursively; if no matching output folder has HTML files, the file list is empty. The backend processes selected lists sequentially:
 
 1. Check the selected source lists and configured destination for duplicate contacts.
 2. Upload the exact selected HTML file to the configured shared Brevo template (`BREVO_SHARED_TEMPLATE_ID`); campaign preparation does not generate or modify the local file.
@@ -87,7 +87,7 @@ BREVO_SHARED_TEMPLATE_ID=26
 
 The campaign destination list and shared template are configured in `.env`; they are not editable on the Campaign page. The destination list is excluded from the selectable source lists.
 
-Select existing HTML files under `output/<segment_id>/`. Configure the `MAILER_*` workflow settings only if you also need to generate those files with Template Mailer. Open `http://localhost:8000/campaign` after starting MELTI Studio.
+Select existing HTML files under the matching folder in `output/`. Configure the `MAILER_*` workflow settings only if you also need to generate those files with Template Mailer. Open `http://localhost:8000/campaign` after starting MELTI Studio.
 
 **Shared-template behaviour:** this intentionally updates the same Brevo template once per selected segment, in sequence, and adds that segment's contacts immediately after the update succeeds, as requested. It does not create separate Brevo templates or send emails itself.
 

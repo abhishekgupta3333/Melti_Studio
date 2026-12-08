@@ -10,13 +10,21 @@
     .campaign-row { border:1px solid var(--line, #ddd); border-radius:12px; padding:14px; display:grid; gap:10px; }
     .campaign-row-top { display:flex; align-items:center; gap:10px; }
     .campaign-row-top strong { flex:1; }
-    .mapping-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .mapping-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
     .mapping-grid label { display:grid; gap:5px; font-size:.9rem; }
     .mapping-grid select, .field input { width:100%; padding:10px; border:1px solid var(--line,#ccc); border-radius:8px; background:white; }
+    .matched-segment { font-size:.92rem; color:var(--muted,#666); }
+    .html-previews { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr)); gap:12px; }
+    .html-preview-card { min-width:0; overflow:hidden; border:1px solid var(--line,#ddd); border-radius:10px; background:white; }
+    .html-preview-card.selected { border-color:var(--accent,#9c6533); box-shadow:0 0 0 2px rgba(156,101,51,.2); }
+    .html-preview-choice { display:block; width:100%; padding:10px; border:0; background:transparent; color:inherit; text-align:left; font:inherit; font-size:.9rem; overflow-wrap:anywhere; cursor:pointer; }
+    .html-preview-card.selected .html-preview-choice { background:#f5f1eb; font-weight:600; }
+    .html-preview-viewport { position:relative; height:360px; overflow:hidden; border-top:1px solid var(--line,#ddd); background:white; }
+    .html-preview-card iframe { position:absolute; top:0; left:0; width:600px; height:360px; border:0; background:white; transform-origin:top left; visibility:hidden; }
     .progress-log { display:grid; gap:8px; margin-top:12px; }
     .progress-item { padding:10px 12px; border-radius:8px; background:#f5f1eb; font-size:.92rem; }
     .status-success { color:#236b42; } .status-failed { color:#a33232; }
-    @media(max-width:650px){.mapping-grid{grid-template-columns:1fr}}
+    @media(max-width:650px){.html-previews{grid-template-columns:minmax(0,1fr)}}
   </style>
 </head>
 <body>
@@ -35,8 +43,9 @@
     </div>
     <section class="step">
       <h2><span class="step-num">1</span> Select source segment lists</h2>
-      <p class="muted">Select one or more Brevo lists to copy from. For each list, choose the matching saved segment and one of its existing HTML files. Contacts stay in their source lists.</p>
+      <p class="muted">Select one or more Brevo lists to copy from. Each list is matched automatically to an output folder with the same name; choose one of that folder's HTML previews. Contacts stay in their source lists.</p>
       <div id="source-lists" class="campaign-list">Loading lists…</div>
+      <div id="list-refresh-status" class="muted" role="status" aria-live="polite"></div>
       <button class="btn ghost small" id="refresh-lists" type="button">Refresh Brevo lists</button>
     </section>
     <section class="step">
